@@ -19,8 +19,8 @@ It opens the dashboard, reads all the usage Claude Code and Codex still have on 
 | `npx agents-token-tracker open` | opens the dashboard |
 | `npx agents-token-tracker status` | what is running, how much is stored, whether an update is out |
 | `npx agents-token-tracker summary [file]` | writes one page with your Codex use per month, model, project and day, to send to someone; `--no-projects` leaves the project names out |
-| `npx agents-token-tracker backup [file]` | saves everything to one file |
-| `npx agents-token-tracker restore <file>` | replaces everything with a backup, then adds what is newer from this computer's logs |
+| `npx agents-token-tracker backup [file]` | saves the built-in dashboard data to one compressed file |
+| `npx agents-token-tracker restore <file>` | replaces the dashboard data from a backup, then adds what is newer from this computer's logs |
 | `npx agents-token-tracker stop`, `start` | until the next login, or now |
 | `npx agents-token-tracker uninstall` | puts Claude Code's settings back; keeps your data unless you add `--delete-data` |
 
@@ -40,6 +40,16 @@ python3 "$HOME/.claude-token-tracker/marketplace/plugin/scripts/tracker.py" conf
 
 On Windows run them in PowerShell, with `python` in place of `python3`.
 
+## Backups
+
+**Keep backups private.** The built-in database backup contains usage history, project and computer names, account email addresses, sign-in key hashes and any chats you uploaded. The tracker compresses the file without encrypting it.
+
+The backup leaves out the dashboard cache, temporary sign-in codes and database schema version. It does not copy the app, settings files, the original sign-in key or the logs on your computer.
+
+By default, backups go in `~/.claude-token-tracker/server/backups`. After a successful automatic update, the tracker keeps the newest three `before-auto-update-*` files there. You manage the other files, including manual backups and copies made before manual updates and restores.
+
+A copy on the same disk is lost if the disk fails. Use `npx agents-token-tracker backup <file>` to save a copy on a separate, protected drive. If you use your own database, use its backup tools.
+
 ## When something is wrong
 
 - **It does not start**: run `npx agents-token-tracker` again. That replaces the app and keeps your data: it makes a backup first, or copies the database folder when the old app can no longer make one.
@@ -50,7 +60,7 @@ After a restore, this computer sends its usage again, so what is newer than the 
 
 ## Updates
 
-The dashboard looks for a new version on npm every 6 hours and sets it up by itself. It saves a backup first (`~/.claude-token-tracker/server/backups`, the newest three are kept), and if the new version does not start, the one before comes back. Your history, settings, key and the link to your other computers stay as they are. Computers that joined get their part from the main one.
+The dashboard looks for a new version on npm every 6 hours and sets it up by itself. It saves a [backup](#backups) first, and if the new version does not start, the one before comes back. Your history, settings, key and the link to your other computers stay as they are. Computers that joined get their part from the main one.
 
 `npx agents-token-tracker@latest --no-auto-update` updates once and then leaves it to you; `--auto-update` turns it on again. A copy that was set up from a file does not update itself: run `npx agents-token-tracker@latest` once to change that.
 
