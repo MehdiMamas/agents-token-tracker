@@ -10,7 +10,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   try {
     const sp = new URL(req.url).searchParams;
     const { after, limit } = pageParams(sp.get("after"), sp.get("limit"));
-    const page = await loadChatPage((await ctx.params).id, who.person.id, after, limit);
+    const page = await loadChatPage((await ctx.params).id, who.person.id, after, limit, sp.get("pc"));
     return page ? json(page, 200, NO_STORE) : json({ error: "not found" }, 404, NO_STORE);
   } catch (e) {
     return failed(e, "read failed", NO_STORE);

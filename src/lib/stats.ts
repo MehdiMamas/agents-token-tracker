@@ -1,5 +1,6 @@
 // Breakdown rows: fold the long tail into one "Other (N)" row (v4 SpecAlg7). The SQL that feeds it lives in the stats loaders below.
 import { TIERS } from "./tiers";
+import { SESSION_PAGE_SIZE, type SessionPage } from "./session-list";
 import { acctCond } from "./account-sql";
 import { accountIds } from "./accounts-shared";
 import { TOOLS, toolOf } from "./tools";
@@ -226,6 +227,37 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
   });
 }
 
+/** Search the selected range once. Match a root on any of its messages, but
+ * keep all of its in-scope tokens. Only return sessions the viewer can open. */
+export async function loadSessionPage(f: StatsScope, queryText: string, page: number): Promise<SessionPage> {
+  const a = new Args(), where = await buildWhere(f, a);
+  const own = f.viewer?.mode === "own" ? ` and m.person = ${a.add(f.viewer.id)}` : "";
+  const project = projectSql(f.viewer ?? null, a.add(await junkProjects()));
+  const term = a.add(queryText.trim().toLowerCase());
+  const offset = a.add(page * SESSION_PAGE_SIZE);
+  const [result] = await query<SessionPage>(
+    `with parts as (
+       select m.pc, ${ROOT} root, ${project} project, max(m.person) person, min(m.ts) started,
+         max(m.ts) last, sum(${TOKENS}) tokens, sum(m.cost_usd) cost,
+         bool_or(strpos(translate(lower(m.model), '. ', '--'), translate(${term}, '. ', '--')) > 0) model_hit
+       from messages m where ${where}${own} group by 1,2,3
+     ), matches as (
+       select pc, root, max(person) person, min(started) started, max(last) last, sum(tokens)::float8 tokens,
+         (array_agg(project order by project = '${NO_PROJECT}', cost desc, project))[1] project,
+         greatest(0, count(*) filter (where project <> '${NO_PROJECT}') - 1)::int others
+       from parts group by pc, root
+       having ${term} = '' or strpos(lower(pc), ${term}) > 0 or bool_or(strpos(lower(project), ${term}) > 0 or model_hit)
+     ), page as (
+       select * from matches order by last desc, root, pc limit ${SESSION_PAGE_SIZE} offset ${offset}
+     )
+     select (select count(*)::int from matches) total,
+       coalesce(jsonb_agg(jsonb_build_object(
+         'pc', pc, 'session_id', root, 'person', person, 'project', project, 'otherProjects', others,
+         'tokens', tokens, 'started', ${iso("started")}, 'last_active', ${iso("last")}
+       ) order by last desc, root, pc), '[]'::jsonb) rows from page`, a.list);
+  return result;
+}
+
 export function foldCompactions(rows: { message_id: string; ts: string | null; pre: number; post: number; cost: number }[]) {
   const by = new Map<string, { id: string; ts: string | null; pre: number; post: number; cost: number }>();
   for (const r of rows) {
@@ -244,13 +276,14 @@ const SUBS_MAX = 30;
 const sec = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z"); // the session sheet wire has whole seconds
 
 /** One session with its subagents, split by model, category, wake source and subagent type. null when it is not the caller's to open. */
-export async function loadSessionDetail(id: string, f: { viewer?: Viewer | null; me?: string | null }) {
+export async function loadSessionDetail(id: string, f: { viewer?: Viewer | null; me?: string | null; pc?: string | null }) {
   if (!SESSION_ID.test(id)) return null;
   const v = f.viewer ?? null;
   const a = new Args();
   const own = v?.mode === "own" ? ` and m.person = ${a.add(slugOrThrow(v.id))}` : "";
+  const machine = f.pc != null ? ` and m.pc = ${a.add(f.pc)}` : "";
   const ids = [a.add(id), a.add(`${likeEscape(id)}/%`), a.add(`mr:${id}`), a.add(`mr:${likeEscape(id)}/%`)];
-  const match = `(m.session_id = ${ids[0]} or m.session_id like ${ids[1]} or m.session_id = ${ids[2]} or m.session_id like ${ids[3]})${ownSql(v)}${own}`;
+  const match = `(m.session_id = ${ids[0]} or m.session_id like ${ids[1]} or m.session_id = ${ids[2]} or m.session_id like ${ids[3]})${ownSql(v)}${own}${machine}`;
   const [head] = await query<Record<string, unknown>>(
     `select m.pc, max(m.person) person, sum(m.cost_usd)::float8 cost, sum(${TOKENS})::float8 tokens, ${iso("min(m.ts)")} started, ${iso("max(m.ts)")} last,
        count(distinct date_trunc('minute', m.ts at time zone 'UTC'))::int active_minutes, count(*) filter (where ${MSG})::int messages,
@@ -321,14 +354,14 @@ export async function loadSessionDetail(id: string, f: { viewer?: Viewer | null;
 }
 
 // ---- chat paging: the caller opens only their own chats, admins too
-export async function loadChatPage(id: string, person: string, after: number, limit: number) {
+export async function loadChatPage(id: string, person: string, after: number, limit: number, pc: string | null = null) {
   if (!CHAT_ID.test(id)) return null;
   const [rows, [t]] = await Promise.all([
     query<{ turn: number; ts: string | null; items: unknown }>(
       `select c.turn, to_char(c.ts at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') ts, c.items from chat_turns c
-        where c.pc in (select pc from pcs where person = $2) and c.session_id = $1 and c.person = $2 and c.turn > $3 order by c.turn limit $4`,
-      [id, person, after, limit + 1]),
-    query<{ n: number }>(`select count(*)::int n from chat_turns c where c.pc in (select pc from pcs where person = $2) and c.session_id = $1 and c.person = $2`, [id, person]),
+        where c.pc in (select pc from pcs where person = $2) and c.session_id = $1 and c.person = $2 and ($3::text is null or c.pc = $3) and c.turn > $4 order by c.turn limit $5`,
+      [id, person, pc, after, limit + 1]),
+    query<{ n: number }>(`select count(*)::int n from chat_turns c where c.pc in (select pc from pcs where person = $2) and c.session_id = $1 and c.person = $2 and ($3::text is null or c.pc = $3)`, [id, person, pc]),
   ]);
   if (!rows.length && after <= 0) return null; // shortcut: turns count from 1, so an empty first page means no chat, golden settles it
   const page = rows.slice(0, limit);

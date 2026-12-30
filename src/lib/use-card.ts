@@ -3,12 +3,13 @@
 import { useEffect, useState } from "react";
 import type { DashboardResponse } from "@/lib/dashboard-types";
 
-export function useCard<T>(path: string, d: DashboardResponse | null, account: string | null, tz: string, withRange = true): { data: T | null; failed: boolean; reload: () => void } {
+export function useCard<T>(path: string, d: DashboardResponse | null, account: string | null, tz: string, withRange = true, pc?: string): { data: T | null; failed: boolean; reload: () => void } {
   const [state, set] = useState<{ key: string; data: T | null; failed: boolean }>({ key: "", data: null, failed: false });
   const [n, setN] = useState(0);
   const q = new URLSearchParams(withRange && d ? { from: d.range.from, to: d.range.to } : {});
   if (account) q.set("account", account);
   if (withRange) q.set("tz", tz);
+  if (pc != null) q.set("pc", pc);
   const key = `${d ? "" : "wait:"}${path}?${q}#${n}`;
   useEffect(() => {
     if (!d) return;
