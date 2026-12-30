@@ -12,7 +12,7 @@ import { asTier, TIERS } from "./tiers";
 import { sourceLabel } from "./source";
 import { addDays, daysDiff, localDay, normalizeTz } from "./tz";
 
-export const RANGE_PRESETS = ["1", "7", "30", "90", "365", "week", "5h"] as const;
+export const RANGE_PRESETS = ["1", "7", "14", "30", "90", "365", "week", "5h"] as const;
 export const MAX_VALUES = 50;
 export const MAX_VALUE_LENGTH = 200;
 export const MAX_WEEK_SHIFT = 104;

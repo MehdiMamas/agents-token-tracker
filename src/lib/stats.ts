@@ -1,4 +1,5 @@
 // Breakdown rows: fold the long tail into one "Other (N)" row (v4 SpecAlg7). The SQL that feeds it lives in the stats loaders below.
+import { modelKey, sortModels } from "./model-names";
 import { TIERS } from "./tiers";
 import { SESSION_PAGE_SIZE, type SessionPage } from "./session-list";
 import { acctCond } from "./account-sql";
@@ -159,7 +160,7 @@ export async function loadBreakdowns(f: StatsScope, metric: Metric = "cost", lim
 }
 
 // ---- sessions
-type Part = { project: string | null; tier: string; cost: number; tokens: number };
+type Part = { project: string | null; tier: string; cost: number; tokens: number; models: (string | null)[] };
 
 /** The project with the most cost among real ones; the others are only counted. */
 export function pickSessionProject(rows: { key: string | null; cost: number }[], persons: string[]) {
@@ -187,7 +188,7 @@ export function tierShares(rows: { tier: string | null; cost: number; tokens: nu
 
 export type ListedSession = {
   id: string; pc: string; person: string; project: string; otherProjects: number; started: string | null; last: string | null;
-  cost: number; tokens: number; messages: number; subagents: number; kind: string | null; category: string | null; first_prompt: string | null; byTier: TierSplit;
+  cost: number; tokens: number; messages: number; subagents: number; kind: string | null; category: string | null; first_prompt: string | null; byTier: TierSplit; models: string[];
 };
 const iso = (c: string) => `to_char(${c} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 const PROMPT_LEN = 120;
@@ -203,14 +204,14 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
     // top is one hashed scan; parts and subagent counts scan only the winners' rows (a distinct count inside the scan would sort every row and spill, and a CTE read twice is stored whole)
     `with top as (select m.pc, ${ROOT} root, max(m.person) person, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, max(m.ts) as last, min(m.ts) as first, count(*) filter (where ${MSG}) messages
              from messages m where ${where} group by 1,2 order by ${rank} limit ${n}),
-     pt0 as (select m.pc, ${ROOT} root, ${maskCol(v, "m.project")} project, ${SPLIT_TIER} tier, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, array_agg(distinct m.session_id) sids
+     pt0 as (select m.pc, ${ROOT} root, ${maskCol(v, "m.project")} project, ${SPLIT_TIER} tier, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, array_agg(distinct m.session_id) sids, array_agg(distinct ${maskCol(v, "m.model")}) models
              from messages m join top t on t.pc = m.pc and t.root = ${ROOT} where ${where} group by 1,2,3,4),
-     pt as (select pc, root, project, tier, cost, tokens from pt0),
+     pt as (select pc, root, project, tier, cost, tokens, models from pt0),
      sub as (select pc, root, count(distinct sid) n from pt0, unnest(sids) sid where sid <> root and sid not like 'mr:%' group by 1,2)
      select ${maskSessionId(v, "t.root", "t.pc", "t.person")} id, ${maskPc(v, "t.pc", "t.person")} pc, ${maskPerson(v, "t.person")} person, t.person raw_person,
        t.cost::float8 cost, t.tokens::float8 tokens, t.messages::int messages, coalesce(sb.n, 0)::int subagents, ${iso("t.last")} last,
        ${iso("coalesce(s.first_ts, t.first)")} started, s.agent_kind kind, s.category category, coalesce(s.title, s.first_prompt) prompt,
-       (select coalesce(jsonb_agg(jsonb_build_object('project', p.project, 'tier', p.tier, 'cost', p.cost, 'tokens', p.tokens)), '[]'::jsonb) from pt p where p.pc = t.pc and p.root = t.root) parts
+       (select coalesce(jsonb_agg(jsonb_build_object('project', p.project, 'tier', p.tier, 'cost', p.cost, 'tokens', p.tokens, 'models', p.models)), '[]'::jsonb) from pt p where p.pc = t.pc and p.root = t.root) parts
      from top t left join sessions s on s.pc = t.pc and s.session_id = t.root left join sub sb on sb.pc = t.pc and sb.root = t.root
      order by ${order === "top" ? `t.${metric} desc, t.last desc` : "t.last desc"}`, a.list);
   const persons = (await query<{ person: string }>("select distinct person from pcs")).map((p) => p.person);
@@ -222,6 +223,7 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
       id: String(r.id), pc: String(r.pc), person: String(r.person), project, otherProjects, started: (r.started as string) ?? null, last: (r.last as string) ?? null,
       cost: num(r.cost), tokens: num(r.tokens), messages: num(r.messages), subagents: num(r.subagents), kind: (r.kind as string) ?? null, category: (r.category as string) ?? null,
       first_prompt: mine && r.prompt ? String(r.prompt).slice(0, PROMPT_LEN) : null, // shortcut: "equals the viewer" read as the signed-in person, golden settles it
+      models: v?.mode === "own" && r.raw_person !== v.id ? [] : sortModels(parts.flatMap((p) => p.models.map(modelKey))),
       byTier: tierShares(parts.map((p) => ({ tier: p.tier, cost: Number(p.cost), tokens: Number(p.tokens) }))),
     };
   });

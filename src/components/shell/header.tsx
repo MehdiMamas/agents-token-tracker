@@ -6,7 +6,7 @@ import { isOwner, type Person } from "@/lib/auth";
 import { viewerOf } from "@/lib/viewer";
 import { AccountButton } from "./account-button";
 import { LiveStatus } from "./live-status";
-import { FilterButton, FilterPills } from "./filter-bar";
+import { DevicePicker, FilterButton, FilterPills } from "./filter-bar";
 import { BackButton, MeasureBar, RangeBar } from "./range-bar";
 import { isLocal } from "@/lib/local";
 import { Frame } from "./frame";
@@ -34,13 +34,16 @@ export async function Header({ person, accounts }: { person: Person; accounts: N
           <UserMenu owner={isOwner(person)} person={person.name} admin={person.role === "admin"} local={isLocal()} />
         </div>
       </Frame>
-      <div className="frame mt-5 mb-4 flex flex-col gap-3 sm:mt-8 sm:mb-5">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="frame mt-5 mb-[15px] flex flex-col gap-3 min-[711px]:mt-[31px] min-[711px]:mb-[23px]">
+        <div className="page-controls flex flex-wrap items-center justify-between gap-x-4 gap-y-3.5">
           <PageTitle />
-          <div data-testid="header-row-2" className="flex w-full min-w-0 flex-wrap items-center gap-2 min-[1100px]:w-auto">
-            <Suspense><AccountButton accounts={accounts} remembered={remembered} /></Suspense>
+          <div data-testid="header-row-2" className="selections flex w-full min-w-0 flex-wrap items-center gap-2 min-[1080px]:w-auto">
+            <div className="sources flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
+              <Suspense><AccountButton accounts={accounts} remembered={remembered} /></Suspense>
+              <DevicePicker />
+            </div>
             <FilterButton />
-            <MeasureBar />
+            <MeasureBar header />
             <RangeBar />
           </div>
         </div>

@@ -12,7 +12,7 @@ import { duration, stamp } from "@/lib/spend-format";
 
 const SHOWN = 5;
 type Props = { d: DashboardResponse; onOpen: (id: string, pc: string) => void };
-type Search = Pick<DashboardRequest, "range" | "account" | "tz" | "filters"> & { query: string };
+type Search = Pick<DashboardRequest, "range" | "account" | "tz" | "filters"> & { query: string; bucket?: string };
 
 export function Sessions({ d, onOpen }: Props) {
   const { tz, filters, account, loading, error } = useDash();
@@ -55,7 +55,7 @@ export function Sessions({ d, onOpen }: Props) {
   );
 }
 
-function History({ search, d, onOpen }: Props & { search: Search }) {
+export function History({ search, d, onOpen }: Props & { search: Search }) {
   const [page, setPage] = useState(0);
   const [result, setResult] = useState<SessionPage | "failed" | null>(null);
   const [retry, setRetry] = useState(0);

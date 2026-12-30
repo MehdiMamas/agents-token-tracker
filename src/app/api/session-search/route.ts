@@ -1,5 +1,5 @@
 import { requirePerson } from "@/lib/auth";
-import { rangeIso } from "@/lib/buckets";
+import { sessionBounds } from "@/lib/buckets";
 import { accountScope } from "@/lib/card-registry";
 import { json } from "@/lib/errors";
 import { MAX_VALUE_LENGTH, normalizeRequest } from "@/lib/filters";
@@ -13,7 +13,7 @@ export async function POST(req: Request) {
   if ("response" in who) return who.response;
   const b = await readJson(req);
   if ("response" in b) return b.response;
-  const raw = (b.body ?? {}) as { query?: unknown; page?: unknown; account?: unknown };
+  const raw = (b.body ?? {}) as { query?: unknown; page?: unknown; account?: unknown; bucket?: unknown };
   const { query, page } = raw;
   const { account, range, tz, filters } = normalizeRequest(raw);
   if (typeof query !== "string" || query.length > MAX_VALUE_LENGTH || typeof page !== "number" ||
@@ -22,7 +22,9 @@ export async function POST(req: Request) {
   }
   try {
     const { account: selected, scope } = await accountScope(who.person, account);
-    const [from, to] = rangeIso(range.from, range.to, tz);
+    const bounds = sessionBounds(range.from, range.to, tz, raw.bucket);
+    if (!bounds) return json({ error: "invalid session interval" }, 400, NO_STORE);
+    const [from, to] = bounds;
     const data = await runHeavy(() => loadSessionPage({ from, to, account: selected, viewer: scope, filters }, query, page));
     return json(data, 200, NO_STORE);
   } catch (e) {

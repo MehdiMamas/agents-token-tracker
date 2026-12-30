@@ -47,7 +47,11 @@ const browserTz = () => normalizeTz(Intl.DateTimeFormat().resolvedOptions().time
 export function DashboardProvider({ viewer, remembered, accounts, local = false, viewOnly = false, children }: { viewer: string; remembered: string | null; accounts: { account: string }[]; local?: boolean; viewOnly?: boolean; children: React.ReactNode }) {
   const stored = useSyncExternalStore(subscribe, raw, () => "");
   const [memory, setMemory] = useState<Persisted | null>(null);
-  const saved = useMemo<Persisted>(() => { try { return stored ? normalizePersisted(JSON.parse(stored)) : loadPersisted(null); } catch { return loadPersisted(null); } }, [stored]);
+  const saved = useMemo<Persisted>(() => {
+    // A new browser opens on two weeks of daily bars. Explicit choices keep precedence.
+    if (!stored) return { ...loadPersisted(null), range: { preset: "14" }, by: "auto" };
+    try { return normalizePersisted(JSON.parse(stored)); } catch { return loadPersisted(null); }
+  }, [stored]);
   const p = memory ?? saved;
   const tz = useSyncExternalStore(() => () => {}, browserTz, () => "UTC");
   // Same choice as the account button: the address, else the cookie, else the newest Claude account.

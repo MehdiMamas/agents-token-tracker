@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { LimitChart, sameWindow } from "@/components/dashboard/limit-chart";
+import { Recorded, recordedPath } from "@/components/usage/recorded";
+import { sameWindow } from "@/components/usage/series";
 import type { DashboardResponse, LimitReading } from "@/lib/dashboard-types";
 import { CODEX } from "@/lib/tools";
 
@@ -13,7 +14,7 @@ const d = {
   series: [1, 2, 3].map((i) => ({ t: "2026-11-0" + i })),
   limitReadings: [{ name: "min_120", t: "2026-11-02", capturedAt: at, resetsAt: "2026-11-02T04:00:00Z", used: 0, peak: 91 }],
 } as DashboardResponse;
-const render = (patch: Partial<DashboardResponse> = {}) => renderToStaticMarkup(createElement(LimitChart, { d: { ...d, ...patch }, table: true }));
+const render = (patch: Partial<DashboardResponse> = {}) => renderToStaticMarkup(createElement(Recorded, { select: vi.fn(), index: null, open: vi.fn(), d: { ...d, ...patch }, table: true }));
 
 it("shows a named provider window, reported zero, earlier peak, missing and upcoming buckets", () => {
   const html = render();
@@ -53,4 +54,10 @@ it("breaks at a missing bucket, window change or the earlier reset, even while u
   expect(sameWindow(a, { ...a, name: "seven_day" })).toBe(false);
   expect(sameWindow(a, reading(0, 3600, 300))).toBe(false);
   expect(sameWindow(a, reading(1, 120, 301))).toBe(false);
+});
+
+it("inverts Codex on the same axis and leaves breaks at resets and gaps", () => {
+  const readings = [reading(10), reading(12, 30, 60), undefined, reading(5), reading(4)];
+  expect(recordedPath(readings, false)).toBe("M0.5 90h1V88");
+  expect(recordedPath(readings, true)).toBe("M0.5 10h1V12");
 });

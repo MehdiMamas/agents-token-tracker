@@ -1,54 +1,42 @@
 "use client";
-import { AccountDays } from "@/components/dashboard/account-days";
-import { KpiTiles } from "@/components/dashboard/kpi-tiles";
-import { LimitChart } from "@/components/dashboard/limit-chart";
-import { LimitsStrip } from "@/components/dashboard/limits";
-import { MainChart } from "@/components/dashboard/main-chart";
-import { PlanWorth } from "@/components/dashboard/plan-worth";
-import { Scorecard } from "@/components/dashboard/scorecard";
-import { EmptyRange } from "@/components/dashboard/states";
 import { useDash } from "@/components/dashboard/state";
-import { DaysWithoutLogs, WeekLabel } from "@/components/dashboard/week-label";
+import { WeekLabel } from "@/components/dashboard/week-label";
+import { UsageChart } from "@/components/usage/chart";
+import { AccountLimits } from "@/components/usage/limits";
+import { DeviceSync, RecentSessions } from "@/components/usage/links";
+import { ModelMix, OverviewTotals } from "@/components/usage/summary";
 import { Button } from "@/components/ui/button";
 import { periodName } from "@/lib/filters";
-
-const Sk = ({ className }: { className: string }) => <div data-slot="skeleton" className={`animate-pulse rounded-xl bg-muted ${className}`} />;
+import s from "@/components/usage/usage.module.css";
 
 export default function Home() {
-  const { data, error, refetch, range, tz, otherTool, account } = useDash();
-  if (!data && error) {
-    return (
-      <div role="alert" className="flex flex-col items-start gap-3 rounded-xl border bg-card p-6">
-        <p className="font-medium">Could not load the dashboard.</p>
-        <p className="text-sm text-muted-foreground">{error}</p>
-        <Button variant="outline" className="h-8" onClick={refetch}>Retry</Button>
-      </div>
-    );
-  }
-  if (!data) {
-    return (
-      <div className="space-y-4" aria-busy="true" aria-label="Loading">
-        <Sk className="h-56 w-full" />
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <Sk key={i} className="h-36" />)}</div>
-        <Sk className="h-80 w-full" />
-        <div className="grid gap-4 lg:grid-cols-2"><Sk className="h-96" /><Sk className="h-96" /></div>
-      </div>
-    );
-  }
+  const { data, error, refetch, range, tz, tool, loading, account } = useDash();
+  if (error) return (
+    <div role="alert" className={s.card + " " + s.pad}>
+      <h2>Could not load the dashboard.</h2>
+      <p className={s.muted}>{error}</p>
+      <Button variant="outline" className="mt-3" onClick={refetch}>Retry</Button>
+    </div>
+  );
+  if (!data) return (
+    <div aria-busy="true" aria-label="Loading" className="space-y-4">
+      <div className="h-32 animate-pulse rounded-xl bg-muted" />
+      <div className="h-80 animate-pulse rounded-xl bg-muted" />
+    </div>
+  );
   return (
-    <div className="flex flex-col gap-4 transition-opacity">
-      <WeekLabel />
-      <LimitsStrip />
-      <AccountDays />
-      {otherTool && account ? <PlanWorth key={account} account={account} /> : null}
-      <DaysWithoutLogs />
-      {data.totals.messages === 0 ? <><EmptyRange /><LimitChart d={data} table /></> : (
-        <>
-          <Scorecard />
-          <KpiTiles d={data} name={periodName(range, tz)} />
-          <MainChart d={data} />
-        </>
-      )}
+    <div key={account} aria-busy={loading} inert={loading} className={loading ? "opacity-60" : undefined}>
+      {"preset" in range && (range.preset === "week" || range.preset === "5h") && <div className="mb-3"><WeekLabel /></div>}
+      <OverviewTotals d={data} name={periodName(range, tz)} />
+      <div className={s.grid + (data.limitReadings?.length ? " " + s.withHistory : "")}>
+        <UsageChart d={data} />
+        <ModelMix series={data.series} tool={tool} />
+        <AccountLimits d={data} />
+      </div>
+      <div className={s.grid}>
+        <RecentSessions d={data} />
+        <DeviceSync d={data} />
+      </div>
     </div>
   );
 }
