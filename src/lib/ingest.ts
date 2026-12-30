@@ -277,7 +277,21 @@ export async function upsert(person: string, n: Normalized, opts: { otherTool?: 
   return { messages: n.messages.length, sessions: n.sessions.length, turns: n.turns.length, limits: n.limits.length, router_events: n.router_events.length, backfilled };
 }
 
+/** An answer found in the logs of two devices, or sent again after a computer was renamed, stays with the device that sent it first;
+ *  a session left with no answer of its own is dropped. `person`: only that person's devices count. */
+export async function dropKnownElsewhere(n: Normalized, person?: string): Promise<Normalized> {
+  if (!n.messages.length) return n;
+  const rows = await query<{ id: string }>(
+    "select message_id as id from messages where message_id = any($1::text[]) and pc <> $2 and ($3::text is null or person = $3)", [n.messages.map((m) => m.message_id), n.pc, person ?? null], "main");
+  if (!rows.length) return n;
+  const known = new Set(rows.map((r) => r.id));
+  const messages = n.messages.filter((m) => !known.has(m.message_id));
+  const had = new Set(n.messages.map((m) => m.session_id)), has = new Set(messages.map((m) => m.session_id));
+  const keep = (r: { session_id: string }) => has.has(r.session_id) || !had.has(r.session_id);
+  return { ...n, messages, sessions: n.sessions.filter(keep), turns: n.turns.filter(keep), chat_turns: n.chat_turns.filter(keep) };
+}
+
 /** The route's one call: validate, then store. */
 export async function ingestUpload(person: string, body: unknown, opts: { allowCi?: boolean } = {}) {
-  return upsert(person, normalize(person, body, opts));
+  return upsert(person, await dropKnownElsewhere(normalize(person, body, opts), person));
 }
