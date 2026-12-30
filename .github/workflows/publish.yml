@@ -1,0 +1,26 @@
+name: publish
+# Started by hand only. npm trusts this workflow ("Trusted Publisher" in the package's settings), so no npm token is stored here.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  npm:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: npm
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm test
+      - run: node scripts/pack-npm.mjs
+      - run: npm publish ./out/agents-token-tracker-*.tgz --access public
