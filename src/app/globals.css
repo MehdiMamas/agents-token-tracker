@@ -6,7 +6,7 @@
   --popover: #fff; --popover-foreground: #151d32; --primary: #151d32; --primary-foreground: #fff;
   --secondary: #edf1f7; --secondary-foreground: #151d32; --muted: #edf1f7; --muted-foreground: #59677d;
   --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #dc2626; --border: #e0e5ee; --input: #e0e5ee; --ring: #3a58e8;
-  --grid: #e8edf7; --baseline: #c2ccdf; --bar: #98a9c5; --warn: #b45309; --crit: #dc2626;
+  --warn: #b45309; --crit: #dc2626;
   --tier-opus: #eb6834; --tier-opus-helper: #f5b08f; --tier-sonnet: #2a78d6; --tier-haiku: #1baf7a; --tier-fable: #6250d6; --tier-astra: #c2378f; --tier-sol: #b57a00; --tier-terra: #2f8a4c; --tier-luna: #4d7fa8; --tier-gpt: #7a6a5d; --tier-other: #8b919c;
   --brand: #3055e7; --brand-soft: #ebf0ff; --brand-mark: #3055e7;
   --radius: .625rem;
@@ -17,7 +17,7 @@
   --popover: #191e2b; --popover-foreground: #f0f3ff; --primary: #f0f3ff; --primary-foreground: #10131b;
   --secondary: #272f40; --secondary-foreground: #f0f3ff; --muted: #272f40; --muted-foreground: #abb6cb;
   --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #f87171; --border: #2d374c; --input: #2d374c; --ring: #8ba6ff;
-  --grid: #24344c; --baseline: #394966; --bar: #7487a5; --warn: #f59e0b; --crit: #f87171;
+  --warn: #f59e0b; --crit: #f87171;
   --tier-opus: #d95926; --tier-opus-helper: #f0a57f; --tier-sonnet: #3987e5; --tier-haiku: #199e70; --tier-fable: #9085e9; --tier-astra: #e062b0; --tier-sol: #d99a1c; --tier-terra: #4aa868; --tier-luna: #6fa3cc; --tier-gpt: #a08d7c; --tier-other: #6b7280;
 }
 @theme inline {
@@ -32,10 +32,9 @@
   --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive); --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring);
-  --color-grid: var(--grid); --color-baseline: var(--baseline); --color-bar: var(--bar); --color-warn: var(--warn); --color-crit: var(--crit);
+  --color-warn: var(--warn); --color-crit: var(--crit);
   --color-tier-opus: var(--tier-opus); --color-tier-opus-helper: var(--tier-opus-helper); --color-tier-sonnet: var(--tier-sonnet);
   --color-tier-haiku: var(--tier-haiku); --color-tier-fable: var(--tier-fable); --color-tier-other: var(--tier-other);
-  --color-chart-1: var(--tier-opus); --color-chart-2: var(--tier-sonnet); --color-chart-3: var(--tier-haiku); --color-chart-4: var(--tier-fable); --color-chart-5: var(--tier-other);
   --radius-sm: calc(var(--radius) * .6); --radius-md: calc(var(--radius) * .8); --radius-lg: var(--radius); --radius-xl: calc(var(--radius) * 1.4);
 }
 @layer base {
@@ -50,10 +49,6 @@
     padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
   }
   .page-heading { font-size: clamp(27px, 3vw, 34px); line-height: 1.2; font-weight: 650; letter-spacing: -1.3px; }
-  .panel { @apply rounded-xl border bg-card text-card-foreground; }
-  .panel, .dashboard :where(section, article, div).bg-card.rounded-xl {
-    box-shadow: 0 2px 5px rgb(19 39 80 / 2%);
-  }
   .picker {
     @apply inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap transition-colors hover:border-brand/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:border-brand/55 sm:h-10;
   }
@@ -65,19 +60,19 @@
 /* On phones the arrows and filters sit next to the heading. Keep the two
    selectors and date presets on one line without duplicating any controls. */
 @media (min-width: 370px) and (max-width: 639px) {
-  .page-controls:has(.selections):not(:has(.measure)) {
+  .page-controls:has(.selections) {
     display: grid;
     grid-template-areas: "title steps filter" "sources quick quick";
     grid-template-columns: minmax(0, 1fr) 108px 38px;
     gap: 14px 6px;
   }
-  .page-controls:has(.selections):not(:has(.measure)) .selections,
-  .page-controls:has(.selections):not(:has(.measure)) .period { display: contents; }
+  .page-controls:has(.selections) .selections,
+  .page-controls:has(.selections) .period { display: contents; }
   .page-controls .sources { grid-area: sources; gap: 6px; }
   .page-controls .facets { grid-area: filter; }
   .page-controls .picker { height: 38px; padding-inline: 6px; font-size: 13px; gap: 2px; }
   .page-controls .facets button { width: 38px; }
-  .page-controls:has(.selections):not(:has(.measure)) :is(.quick, .stepper) {
+  .page-controls:has(.selections) :is(.quick, .stepper) {
     display: flex;
     align-items: center;
     height: 38px;

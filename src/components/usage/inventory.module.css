@@ -19,8 +19,8 @@
 }
 .flow div { display: grid; justify-items: center; gap: 7px; min-width: 0; }
 .flow small { font-size: 13px; color: var(--muted-foreground); }
-.duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-.when { font-size: 13px; text-align: right; max-width: 50%; }
+.duo { display: grid; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.when { flex-shrink: 0; font-size: 13px; text-align: right; max-width: 50%; text-wrap: balance; }
 .note { margin-top: 18px; }
 .note dd { text-align: right; }
 .note > div + div { margin-top: 5px; }
@@ -59,6 +59,13 @@
 .source li + li { margin-top: 10px; border-top: 1px solid var(--border); }
 .source dt { color: var(--muted-foreground); margin-top: 5px; }
 .aged { margin-left: 6px; padding: 1px 5px; border-radius: 5px; font-size: 12px; background: var(--muted); }
+/* With a long list, put the access note directly under the shorter activity card. */
+@media (min-width: 711px) {
+  .many { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; align-items: start; }
+  .many .flow { grid-column: 1 / -1; }
+  .many .duo { display: contents; }
+  .many .duo > :first-child { grid-row: 2 / 4; }
+}
 @media (max-width: 710px) {
   .flow { gap: 10px; padding: 18px 8px; font-size: 12px; }
   .flow > svg { flex: none; width: 19px; }

@@ -60,7 +60,7 @@ function Reports({ page, tz }: { page: Page; tz: string }) {
 function Moment({ at, tz, day = false }: { at: string | null; tz: string; day?: boolean }) {
   if (!at) return <>Unknown</>;
   const format = new Intl.DateTimeFormat("en-US", { timeZone: tz, dateStyle: "medium", timeStyle: day ? undefined : "short" });
-  return <time dateTime={at} title={at}>{format.format(new Date(at))}</time>;
+  return <time dateTime={at} title={at}>{format.format(new Date(at)).replace(/\s([AP]M)$/, "\u00a0$1")}</time>;
 }
 
 // Input times are UTC ISO strings with millisecond precision. An upload receipt
@@ -79,9 +79,14 @@ export function DeviceList({ rows, tz, account, viewOnly }: Report & { account: 
     group.push(row);
     devices.set(row.pc, group);
   }
+  const ordered = [...devices].map(([pc, entries]) => {
+    const upload = latest(entries, "uploaded"), reading = latest(entries, "reading");
+    const sample = reading && (!upload || reading > upload);
+    return { pc, entries, sample, at: sample ? reading : upload };
+  }).sort((a, b) => (b.at ?? "").localeCompare(a.at ?? "") || a.pc.localeCompare(b.pc));
   const count = devices.size === 1 ? "1 device" : devices.size + " devices";
   return (
-    <div className={i.stack}>
+    <div className={devices.size > 3 ? i.stack + " " + i.many : i.stack}>
       <div className={i.flow}>
         <div><Monitor size={36} /><b>{count}</b><small>Local records</small></div>
         <ArrowRight size={26} aria-hidden />
@@ -93,22 +98,18 @@ export function DeviceList({ rows, tz, account, viewOnly }: Report & { account: 
         <section className={s.card + " " + s.pad} aria-label="Reporting devices">
           <h2>Reporting devices</h2>
           <ul>
-            {[...devices].map(([pc, entries]) => {
-              const upload = latest(entries, "uploaded"), reading = latest(entries, "reading");
-              const sample = reading && (!upload || reading > upload);
-              return (
-                <li key={pc} className={s.computer + " " + s.between}>
-                  <div className={s.row}>
-                    <Monitor size={23} className="shrink-0" />
-                    <div><h3>{pc}</h3><small>{entries.map((r) => toolById(r.tool)?.name).join(" · ")}</small></div>
-                  </div>
-                  <div className={i.when}>
-                    <small>{sample ? "Last limit reading" : "Last usage upload"}</small>
-                    <Moment at={sample ? reading : upload} tz={tz} />
-                  </div>
-                </li>
-              );
-            })}
+            {ordered.map(({ pc, entries, sample, at }) => (
+              <li key={pc} className={s.computer + " " + s.between}>
+                <div className={s.row}>
+                  <Monitor size={23} className="shrink-0" />
+                  <div><h3>{pc}</h3><small>{entries.map((r) => toolById(r.tool)?.name).join(" · ")}</small></div>
+                </div>
+                <div className={i.when}>
+                  <small>{sample ? "Last limit reading" : "Last usage upload"}</small>
+                  <Moment at={at} tz={tz} />
+                </div>
+              </li>
+            ))}
           </ul>
           <p className={s.muted + " mt-2"}>Latest activity on record · {tz}</p>
         </section>

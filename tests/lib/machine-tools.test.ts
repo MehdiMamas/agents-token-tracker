@@ -83,6 +83,18 @@ it("labels the latest stored event for each device and never infers connectivity
   expect(html).not.toMatch(/\b(Online|Synced|Disconnect|Reconnect)\b/i);
 });
 
+it("orders devices by the newer of upload and reading, then by name, with undated devices last", () => {
+  const item = (pc: string, uploaded: string | null, reading: string | null) =>
+    ({ pc, tool: "codex", uploaded, reading, oldest: null });
+  const rows = [item("Idle", null, null), item("Tower", at(11), at(14)), item("Dock", at(14), null),
+    item("Workstation", at(13), at(15)), item("Portable", at(12), at(10))];
+  const html = renderToStaticMarkup(createElement(DeviceList, { rows, account: null, tz: "UTC", viewOnly: false }));
+  const positions = ["Workstation", "Dock", "Tower", "Portable", "Idle"].map((pc) => html.indexOf(">" + pc + "<"));
+  expect(positions.every((p) => p >= 0)).toBe(true);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+  expect(html).toContain("3:00\u00a0PM");
+});
+
 it("only lists detected tools with the types of records actually present", () => {
   const row = { pc: "Laptop", tool: "codex", uploaded: null, reading: at(14), oldest: at(13) };
   const render = (rows: MachineTool[]) => renderToStaticMarkup(createElement(ToolStatus, { rows, now: Date.parse(at(14)), tz: "UTC" }));
