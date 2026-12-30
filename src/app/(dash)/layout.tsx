@@ -1,14 +1,13 @@
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardProvider } from "@/components/dashboard/state";
 import { CostNote } from "@/components/dashboard/cost-note";
-import { SessionExportAccess } from "@/components/spend/session-export";
 import { AccountsGate } from "@/components/dashboard/states";
 import { accountList, Header } from "@/components/shell/header";
 import { TabNav } from "@/components/shell/tab-nav";
 import { ACCOUNT_COOKIE, normalizeAccountSpec } from "@/lib/accounts-shared";
-import { isLocal, skipsSignIn } from "@/lib/local";
+import { isLocal } from "@/lib/local";
 import { pagePerson } from "@/lib/page-person";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +15,6 @@ export const dynamic = "force-dynamic";
 export default async function DashLayout({ children }: { children: React.ReactNode }) {
   const person = await pagePerson();
   if (!person) redirect("/login");
-  const canExportSessions = isLocal() && person.role === "admin" && skipsSignIn(await headers(), "GET", false);
   const remembered = normalizeAccountSpec(decodeURIComponent((await cookies()).get(ACCOUNT_COOKIE)?.value ?? ""));
   const accounts = await accountList(person);
   return (
@@ -25,9 +23,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
         <DashboardProvider remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
           <Header person={person} accounts={accounts ?? []} />
           <Suspense><TabNav /></Suspense>
-          <AccountsGate accounts={accounts}>
-            <SessionExportAccess allowed={canExportSessions}>{children}</SessionExportAccess>
-          </AccountsGate>
+          <AccountsGate accounts={accounts}>{children}</AccountsGate>
           <footer className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
             <CostNote />
             {isLocal() ? null : <p className="flex flex-wrap gap-x-4">

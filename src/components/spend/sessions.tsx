@@ -2,11 +2,10 @@
 // Spend card 5: the biggest sessions by tokens; "All N sessions" opens the rest in place, "Open" shows one in the drawer (v4 ScreenSpendSessions).
 import { Monitor } from "lucide-react";
 import { useState } from "react";
-import { useSessionExport } from "./session-export";
 import { useDash } from "@/components/dashboard/state";
 import { Button } from "@/components/ui/button";
 import type { DashboardResponse } from "@/lib/dashboard-types";
-import { matchSessions, sessionCsv } from "@/lib/session-list";
+import { matchSessions } from "@/lib/session-list";
 import { compact } from "@/lib/format";
 import { duration, stamp } from "@/lib/spend-format";
 
@@ -16,23 +15,14 @@ const SHOWN = 5;
 
 export function Sessions({ d, onOpen }: { d: DashboardResponse; onOpen: (id: string) => void }) {
   const { tz } = useDash();
-  const canExportSessions = useSessionExport();
   const [all, setAll] = useState(false);
   const rows = d.sessions.top as unknown as SessionWire[];
   const [query, setQuery] = useState("");
+  const scope = `${rows.length} loaded ${rows.length === 1 ? "session" : "sessions"}`;
   const matches = matchSessions(rows, query);
   const searching = query.trim().length > 0;
   const expanded = searching || all;
   const shown = expanded ? matches : matches.slice(0, SHOWN);
-
-  function download() {
-    const url = URL.createObjectURL(new Blob([sessionCsv(matches)], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "session-totals.csv";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   return (
     <section id="sessions" className="scroll-mt-20 rounded-xl border bg-card p-4 sm:p-5" aria-label="Sessions">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -44,10 +34,8 @@ export function Sessions({ d, onOpen }: { d: DashboardResponse; onOpen: (id: str
           <input type="search" placeholder="Search project or machine" aria-label="Search loaded sessions by project or machine"
             className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-3 text-sm" value={query} onChange={(e) => setQuery(e.target.value)} />
           {searching && <Button type="button" size="sm" variant="ghost" onClick={() => setQuery("")}>Clear</Button>}
-          {canExportSessions && <Button type="button" size="sm" variant="outline" disabled={!matches.length} onClick={download}>CSV ({matches.length})</Button>}
           <p role="status" className="w-full text-xs text-muted-foreground">
-            {searching ? (matches.length ? `${matches.length} of ${rows.length} loaded sessions match.` : "No matches in loaded sessions.") : `Search covers ${rows.length} loaded sessions.`}
-            {canExportSessions && " CSV includes UTC times and tokens for all matches."}
+            {searching ? `${matches.length || "No"} ${matches.length === 1 ? "match" : "matches"} in ${scope}.` : `Search covers ${scope}.`}
           </p>
         </div>
       )}
@@ -73,6 +61,7 @@ export function Sessions({ d, onOpen }: { d: DashboardResponse; onOpen: (id: str
                       {s.otherProjects > 0 ? <span className="shrink-0 text-xs text-muted-foreground" title={`${s.otherProjects} more projects`}>+{s.otherProjects}</span> : null}
                     </span>
                     <span className="block truncate text-xs text-muted-foreground sm:hidden">{person}</span>
+                    {searching && <span className="block truncate text-xs text-muted-foreground xl:hidden" title={s.pc}>{s.pc}</span>}
                   </td>
                   <td className="hidden py-2 pr-2 sm:table-cell"><span className="block truncate">{person}</span></td>
                   <td className="hidden overflow-hidden py-2 pr-2 xl:table-cell">
