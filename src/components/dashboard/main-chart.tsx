@@ -83,6 +83,15 @@ const bar = (props: { x?: number; y?: number; width?: number; height?: number; f
   return <path d={`M${x},${b} L${x},${y + r} Q${x},${y} ${x + r},${y} L${x + width - r},${y} Q${x + width},${y} ${x + width},${y + r} L${x + width},${b} Z`} fill={fill} stroke="var(--card)" strokeWidth={width > 6 ? 2 : 0} />;
 };
 
+export function BucketLabel({ t, tz, onZoom }: { t: string; tz: string; onZoom?: (day: string) => void }) {
+  if (!isDay(t)) return hourLabel(t, tz);
+  const label = dayLabelLocal(`${t}T00:00:00Z`, "UTC");
+  return onZoom ? (
+    <button type="button" className="rounded-sm underline underline-offset-2 focus-visible:ring-2 focus-visible:ring-ring"
+      aria-label={`${label}, ${t}, show hours`} onClick={() => onZoom(t)}>{label}</button>
+  ) : label;
+}
+
 export function MainChart({ d }: { d: DashboardResponse }) {
   const { metric, by, setBy, zoomDay, tz, lastAt } = useDash();
   // Only rendered after the data arrives in the browser, so reading storage here cannot mismatch the server render.
@@ -107,6 +116,8 @@ export function MainChart({ d }: { d: DashboardResponse }) {
     const ids = models.map(id);
     return nullFuture(cum ? cumulate(base as (Row & { total: number })[], ids) : base, [...ids, "total"], now, tz);
   }, [base, models, cum, now, tz]);
+  // The table shows individual buckets even when the chart shows a running total.
+  const tableRows = cum ? nullFuture(base, ["total"], now, tz) : rows;
   const marks = futureMarks(rows.map((r) => r.t), now, tz);
   const { ticks, step } = useMemo(() => pickTicks(rows, narrow ? 5 : 12, tz), [rows, narrow, tz]);
   const many = rows.length > 45, day = rows.length > 0 && isDay(rows[0].t);
@@ -205,11 +216,11 @@ export function MainChart({ d }: { d: DashboardResponse }) {
               <tr><th className="px-3 py-2 font-normal">{day ? "Day" : "Hour"}</th>{present.map((k) => <th key={k} className="px-3 py-2 text-right font-normal">{modelName(k)}</th>)}<th className="px-3 py-2 text-right font-normal">Total</th></tr>
             </thead>
             <tbody>
-              {[...base].reverse().map((r) => (
+              {[...tableRows].reverse().map((r) => (
                 <tr key={r.t} className="border-t">
-                  <td className="px-3 py-1.5">{isDay(r.t) ? dayLabelLocal(`${r.t}T00:00:00Z`, "UTC") : hourLabel(r.t, tz)}</td>
+                  <td className="px-3 py-1.5"><BucketLabel t={r.t} tz={tz} onZoom={zoomable && r.total !== null ? zoomDay : undefined} /></td>
                   {present.map((k) => <td key={k} className="px-3 py-1.5 text-right">{num(r, k) > 0 ? fmt(num(r, k)) : "-"}</td>)}
-                  <td className="px-3 py-1.5 text-right font-medium">{fmt(r.total ?? 0)}</td>
+                  <td className="px-3 py-1.5 text-right font-medium">{r.total === null ? "Upcoming" : fmt(r.total)}</td>
                 </tr>
               ))}
             </tbody>
