@@ -1,8 +1,9 @@
 "use client";
 // The main usage chart: stacked bars or lines per model tier, a table view, and the toggles above it (v4 GenUiC4 and SpecUiA4 "main-chart.tsx").
 import { Settings, Table2 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { LimitChart } from "@/components/dashboard/limit-chart";
 import { fmtMetric, metricName } from "@/components/dashboard/shared";
 import { useDash } from "@/components/dashboard/state";
 import { Button } from "@/components/ui/button";
@@ -164,7 +165,8 @@ export function MainChart({ d }: { d: DashboardResponse }) {
       </div>
     );
   };
-  const common = { data: rows, margin: { top: 8, right: 4, bottom: 0, left: 0 }, onClick: zoom };
+  const syncId = useId();
+  const common = { data: rows, syncId, margin: { top: 8, right: 4, bottom: 0, left: 0 }, onClick: zoom };
   const parts = (
     <>
       <CartesianGrid vertical={false} stroke="var(--grid)" />
@@ -178,6 +180,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
     </>
   );
   return (
+    <>
     <section className="rounded-xl border bg-card p-4 sm:p-5" aria-label={`${metricName(m, d.percent?.window)} over time, ${SHAPE_NAME[chart.shape]}, ${VALUE_NAME[chart.values].toLowerCase()}`}>
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="font-semibold text-base">{title}</h2>
@@ -252,5 +255,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
         </div>
       )}
     </section>
+    <LimitChart d={d} ticks={ticks} tickText={tickText} bars={chart.shape === "bars"} table={table} syncId={syncId} />
+    </>
   );
 }

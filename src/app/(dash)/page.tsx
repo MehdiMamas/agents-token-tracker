@@ -1,6 +1,7 @@
 "use client";
 import { AccountDays } from "@/components/dashboard/account-days";
 import { KpiTiles } from "@/components/dashboard/kpi-tiles";
+import { LimitChart } from "@/components/dashboard/limit-chart";
 import { LimitsStrip } from "@/components/dashboard/limits";
 import { MainChart } from "@/components/dashboard/main-chart";
 import { PlanWorth } from "@/components/dashboard/plan-worth";
@@ -41,7 +42,7 @@ export default function Home() {
       <AccountDays />
       {otherTool && account ? <PlanWorth key={account} account={account} /> : null}
       <DaysWithoutLogs />
-      {data.totals.messages === 0 ? <EmptyRange /> : (
+      {data.totals.messages === 0 ? <><EmptyRange /><LimitChart d={data} table /></> : (
         <>
           <Scorecard />
           <KpiTiles d={data} name={periodName(range, tz)} />
