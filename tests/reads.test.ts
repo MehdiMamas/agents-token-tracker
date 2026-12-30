@@ -11,6 +11,7 @@ import { POST as ingest } from "../src/app/api/ingest/route";
 import { POST as ingestPower } from "../src/app/api/ingest/power/route";
 import { POST as dashboard } from "../src/app/api/dashboard/route";
 import { GET as accounts } from "../src/app/api/accounts/route";
+import { GET as machineTools } from "../src/app/api/machine-tools/route";
 import { GET as stats } from "../src/app/api/stats/route";
 import { GET as found } from "../src/app/api/found/route";
 import { GET as limitWindows } from "../src/app/api/limit-windows/route";
@@ -65,6 +66,7 @@ afterEach(() => {
 });
 
 const readRoutes: [string, (r: Request) => Promise<Response>, string][] = [
+  ["machine-tools", machineTools, "/api/machine-tools"],
   ["accounts", accounts, "/api/accounts"], ["stats", stats, "/api/stats"], ["found", found, "/api/found?pc=x"], ["limit-windows", limitWindows, `/api/limit-windows?account=${ACC}`],
   ["limit-reset", limitReset, `/api/limit-reset?account=${ACC}`], ["account-plan", accountPlan, `/api/account-plan?account=${ACC}`], ["people", people, "/api/people"],
   ["context-spend", contextSpend, "/api/context-spend?days=7"], ["kind-spend", kindSpend, "/api/kind-spend?days=7"], ["mechanical-spend", mechanicalSpend, "/api/mechanical-spend?days=7"],

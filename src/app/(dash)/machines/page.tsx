@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import { useDash } from "@/components/dashboard/state";
 import { DataHealth } from "@/components/machines/data-health";
 import { Head, Loading, MachinesCard, PanelError, SHELL } from "@/components/machines/machines-card";
+import { MachineTools } from "@/components/machines/machine-tools";
 import { PowerCard } from "@/components/machines/power-card";
 
 const noop = () => () => {};
@@ -14,6 +15,7 @@ export default function Machines() {
   return (
     <div className="flex flex-col gap-4">
       <MachinesCard d={data} now={now} local={local} />
+      <MachineTools key={data.generatedAt} d={data} now={now} />
       <DataHealth d={data} now={now} />
       <PowerCard now={now} />
     </div>
