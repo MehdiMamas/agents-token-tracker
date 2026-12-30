@@ -49,6 +49,7 @@ import os, subprocess, time
 NODE, SERVER, LOG = ${[stableNode(), entry, logFile].map((s) => JSON.stringify(s)).join(", ")}
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 written = os.path.getmtime(__file__)
+os.environ["CTT_RUN"] = str(os.stat(__file__).st_mtime_ns)  # server.mjs compares it, for a stop that comes before it can answer
 while True:
     began = time.time()
     small = subprocess.call([NODE, "${FLAG}", "-e", "0"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=FLAGS) == 0
@@ -87,10 +88,12 @@ export function startService(python) {
   spawn(exe, [runner], { detached: true, stdio: "ignore", cwd: SERVER_DIR, windowsHide: true }).unref();
 }
 
+/** In place of a stop request, for a server that runner has begun to start but that does not answer yet. */
+const PAUSED = "# stopped\n";
 /** Until the next login: nothing starts the server again, also when it was still starting, or between two tries. */
 export function pauseService() {
   if (process.platform === "darwin") launchctl("bootout", `${domain()}/${LABEL}`);
-  else if (existsSync(runner)) writeFileSync(runner, runnerText());
+  else if (existsSync(runner)) writeFileSync(runner, runnerText() + PAUSED);
 }
 
 /** Only the login entry and launchd's job; the server itself is asked to stop first (control.mjs). */

@@ -93,6 +93,8 @@ while True:
 sys.exit(1 if os.waitpid(pid, 0)[1] else 0)
 `;
 
+/** The app's version is the package's, as pack-npm.mjs makes it: any other one is an update to setup, which saves a backup first. */
+const { version: VERSION } = JSON.parse(readFileSync(join(root, "npm/package.json"), "utf8")) as { version: string };
 type Settings = { port: number; owner: string; key: string; shared?: string };
 type Config = { endpoint: string; key: string; pc_name: string };
 const homes: Home[] = [], commands = new Set<ChildProcess>();
@@ -159,7 +161,7 @@ describe.skipIf(process.platform === "win32")("npx agents-token-tracker", { time
     mkdirSync(join(pkg, "app", "web"));
     writeFileSync(join(pkg, "app", "web", "server.js"), WEB);
     writeFileSync(join(pkg, "app", "web", "schema.json"), JSON.stringify(SCHEMA));
-    writeFileSync(join(pkg, "app", "version.json"), JSON.stringify({ version: "0.1.0", postgres: PG }));
+    writeFileSync(join(pkg, "app", "version.json"), JSON.stringify({ version: VERSION, postgres: PG }));
     writeFileSync(join(pkg, "app", "modules.json"), "[]");
     writeFileSync(join(pkg, "install.py"), INSTALLER);
     mkdirSync(bin);
@@ -430,6 +432,14 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     free();
     await soon(3000);
     expect(await h.ping()).toBeNull();
+
+    for (const ms of [0, 100, 200, 400]) { // before the server is there to be asked
+      login();
+      await soon(ms);
+      expect((await h.cli(["stop"])).code).toBe(0);
+      await soon(2000);
+      expect(await h.ping(), `stopped after ${ms} ms`).toBeNull();
+    }
     expect((await h.cli(["start"])).code).toBe(0);
   });
 
@@ -459,15 +469,15 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
   it("a new PostgreSQL version is not put over a dashboard that cannot save its data", async () => {
     const h = await running("other-postgres"), next = join(tmp, "next");
     cpSync(pkg, next, { recursive: true });
-    writeFileSync(join(next, "app", "version.json"), JSON.stringify({ version: "0.2.0", postgres: "99" }));
+    writeFileSync(join(next, "app", "version.json"), JSON.stringify({ version: "99.0.0", postgres: "99" }));
     await h.cli(["stop"]);
     rmSync(join(h.server, "app", "web", "server.js"));
     const r = await h.cli(["--yes", "--no-open"], {}, { from: next });
-    expect(r).toMatchObject({ code: 1, out: expect.stringMatching(/Your data was not changed\.\nRepair that version first: npx agents-token-tracker@0\.1\.0\n/) });
+    expect(r).toMatchObject({ code: 1, out: expect.stringContaining(`Your data was not changed.\nRepair that version first: npx agents-token-tracker@${VERSION}\n`) });
     expect(h.beside("db")).toEqual(["db"]);
     renameSync(join(h.server, "settings.json"), h.file("lost.json")); // without it the old version cannot save its data either
-    expect(await h.cli(["--yes", "--no-open"], {}, { from: next })).toMatchObject({ code: 1, out: expect.stringMatching(/cannot open\. Set up the version you had before \(npx agents-token-tracker@0\.1\.0\), then/) });
-    expect(h.json(".claude-token-tracker/server/app/version.json")).toEqual({ version: "0.1.0", postgres: PG });
+    expect(await h.cli(["--yes", "--no-open"], {}, { from: next })).toMatchObject({ code: 1, out: expect.stringContaining(`cannot open. Set up the version you had before (npx agents-token-tracker@${VERSION}), then`) });
+    expect(h.json(".claude-token-tracker/server/app/version.json")).toEqual({ version: VERSION, postgres: PG });
     const before = await h.cli(["--yes", "--no-open"]); // which is what both told us to do
     expect(before.code, before.out + readFileSync(join(h.server, "server.log"), "utf8").slice(-3000)).toBe(0);
   });
@@ -478,7 +488,7 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     await h.cli(["--yes", "--no-open"]);
     await h.sql("delete from messages where message_id = 'b'"); // as if it came after the backup: sent, but only in the old database
     writeFileSync(join(h.server, "db", "PG_VERSION"), "17\n"); // the running server has read this already
-    writeFileSync(join(h.server, "app", "version.json"), JSON.stringify({ version: "0.1.0", postgres: "17" }));
+    writeFileSync(join(h.server, "app", "version.json"), JSON.stringify({ version: VERSION, postgres: "17" }));
     const r = await h.cli(["--yes", "--no-open"]);
     expect(r.code, r.out).toBe(0);
     expect(await h.stored()).toEqual(["this-pc a", "this-pc b"]);

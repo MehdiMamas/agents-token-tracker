@@ -706,8 +706,9 @@ const commands = {
   setup: () => setup(), "auto-update": autoUpdate, open: () => open(), status, share, join: join_, uninstall, summary: summaryCommand, backup: backupCommand, restore: restoreCommand,
   stop: async () => {
     settingsOrStop();
-    const ran = await stopServer();
+    let ran = await stopServer();
     pauseService();
+    ran = (await stopServer()) || ran; // one that came up in between
     console.log(ran ? "Stopped until you start it or log in again." : "It was not running.");
   },
   start: async () => { const s = settingsOrStop(); await startServer(findPython()); console.log(`Running at ${url(s)}`); },

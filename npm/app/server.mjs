@@ -2,7 +2,7 @@
 // Exit code 0 means "stay stopped" (asked to stop, or already running); anything else is restarted by the login entry.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, fsyncSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { existsSync, fsyncSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -47,6 +47,13 @@ const onlyKey = async (tx, owner) => {
 const channel = await listen((r) => (handlers[r.cmd] ? handlers[r.cmd](r) : { error: `unknown command ${r.cmd}` }));
 if (!channel) {
   log("already running");
+  process.exit(0);
+}
+// `stop` may have come after the login entry began this start and before there was anything to ask. Then run.pyw is newer than the one
+// that started this, and says so. `start` writes a new one without that, and at the next login the one that runs is the one on disk.
+const runner = join(SERVER_DIR, "run.pyw"), began = process.env.CTT_RUN;
+if (began && existsSync(runner) && String(statSync(runner, { bigint: true }).mtimeNs) !== began && readFileSync(runner, "utf8").endsWith("# stopped\n")) {
+  log("stopped before it started");
   process.exit(0);
 }
 for (const sig of ["SIGTERM", "SIGINT", "SIGHUP"]) process.on(sig, () => void stop());
