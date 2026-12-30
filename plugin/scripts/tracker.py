@@ -199,10 +199,16 @@ def _dump(payload):
     return json.dumps(payload, separators=(",", ":")).encode("utf-8")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep authenticated local requests on the configured dashboard."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def open_url(req, timeout):
     """urlopen, but a dashboard on this PC is asked directly: unlike a browser, urllib sends 127.0.0.1 through a web proxy too."""
     if urllib.parse.urlsplit(req.full_url).hostname in ("127.0.0.1", "localhost"):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout)
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()).open(req, timeout=timeout)
     return urllib.request.urlopen(req, timeout=timeout)
 
 
