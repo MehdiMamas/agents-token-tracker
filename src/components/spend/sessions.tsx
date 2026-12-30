@@ -2,6 +2,7 @@
 // Spend card 5: the biggest sessions by tokens; "All N sessions" opens the rest in place, "Open" shows one in the drawer (v4 ScreenSpendSessions).
 import { Monitor } from "lucide-react";
 import { useState } from "react";
+import { useSessionExport } from "./session-export";
 import { useDash } from "@/components/dashboard/state";
 import { Button } from "@/components/ui/button";
 import type { DashboardResponse } from "@/lib/dashboard-types";
@@ -14,7 +15,8 @@ export type SessionWire = { session_id: string; pc: string; person: string; proj
 const SHOWN = 5;
 
 export function Sessions({ d, onOpen }: { d: DashboardResponse; onOpen: (id: string) => void }) {
-  const { tz, canExportSessions } = useDash();
+  const { tz } = useDash();
+  const canExportSessions = useSessionExport();
   const [all, setAll] = useState(false);
   const rows = d.sessions.top as unknown as SessionWire[];
   const [query, setQuery] = useState("");

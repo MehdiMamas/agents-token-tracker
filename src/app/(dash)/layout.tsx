@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { DashboardProvider } from "@/components/dashboard/state";
 import { CostNote } from "@/components/dashboard/cost-note";
+import { SessionExportAccess } from "@/components/spend/session-export";
 import { AccountsGate } from "@/components/dashboard/states";
 import { accountList, Header } from "@/components/shell/header";
 import { TabNav } from "@/components/shell/tab-nav";
@@ -21,10 +22,12 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
       <Suspense>
-        <DashboardProvider remembered={remembered} accounts={accounts ?? []} local={isLocal()} canExportSessions={canExportSessions}>
+        <DashboardProvider remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
           <Header person={person} accounts={accounts ?? []} />
           <Suspense><TabNav /></Suspense>
-          <AccountsGate accounts={accounts}>{children}</AccountsGate>
+          <AccountsGate accounts={accounts}>
+            <SessionExportAccess allowed={canExportSessions}>{children}</SessionExportAccess>
+          </AccountsGate>
           <footer className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
             <CostNote />
             {isLocal() ? null : <p className="flex flex-wrap gap-x-4">

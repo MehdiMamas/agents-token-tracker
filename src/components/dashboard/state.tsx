@@ -29,7 +29,6 @@ type Dash = {
   hasClaude: boolean;
   /** The npm package on the owner's PC, which has no install page. */
   local: boolean;
-  canExportSessions: boolean;
 };
 const Ctx = createContext<Dash | null>(null);
 export const useDash = () => {
@@ -44,7 +43,7 @@ const subscribe = (f: () => void) => { listeners.add(f); window.addEventListener
 const raw = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
 const browserTz = () => normalizeTz(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
-export function DashboardProvider({ remembered, accounts, local = false, canExportSessions = false, children }: { remembered: string | null; accounts: { account: string }[]; local?: boolean; canExportSessions?: boolean; children: React.ReactNode }) {
+export function DashboardProvider({ remembered, accounts, local = false, children }: { remembered: string | null; accounts: { account: string }[]; local?: boolean; children: React.ReactNode }) {
   const stored = useSyncExternalStore(subscribe, raw, () => "");
   const p = useMemo<Persisted>(() => { try { return stored ? normalizePersisted(JSON.parse(stored)) : loadPersisted(null); } catch { return loadPersisted(null); } }, [stored]);
   const tz = useSyncExternalStore(() => () => {}, browserTz, () => "UTC");
@@ -104,7 +103,7 @@ export function DashboardProvider({ remembered, accounts, local = false, canExpo
   const weekEnd = reset("seven_day"), fiveEnd = reset("five_hour");
   const value = useMemo<Dash>(() => ({
     range, setRange: (r) => { setBack(null); saveRange(r); }, back, zoomDay: (day) => { setBack(range); saveRange({ from: day, to: day }); }, filters, setFilters, metric, setMetric: (m) => patch({ metric: m }),
-    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, canExportSessions, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
-  }), [range, back, filters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, canExportSessions, hasClaude, patch, saveRange]);
+    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
+  }), [range, back, filters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, hasClaude, patch, saveRange]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
