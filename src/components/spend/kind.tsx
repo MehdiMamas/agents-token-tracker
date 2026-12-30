@@ -26,7 +26,7 @@ const days = (from: string, to: string) => Math.max(1, Math.round((Date.parse(to
 const Dot = ({ t }: { t: string }) => <i aria-hidden className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: modelColor(t) }} />;
 
 export function KindCard({ d, onOpen }: { d: DashboardResponse; onOpen: (id: string) => void }) {
-  const { account, tz, range, otherTool } = useDash();
+  const { account, tz, range, otherTool, viewOnly } = useDash();
   const c = useCard<Kinds>("kind-spend", d, account, tz);
   const [name, setName] = useState("");
   if (c.failed) return <CardError label="Opus by session type" onRetry={c.reload} />;
@@ -104,7 +104,7 @@ export function KindCard({ d, onOpen }: { d: DashboardResponse; onOpen: (id: str
           <p className="text-sm"><span className="font-semibold tabular-nums">{usd(sr.avg_opus_usd_per_day)}</span> / day over {sr.days} days, {usd(sr.avg_by_kind_per_day.worker + sr.avg_by_kind_per_day.subagent)} / day on workers and subagents. This range: <span className="font-semibold tabular-nums">{usd(opusUsd)}</span> / day ({opusUsd >= sr.avg_opus_usd_per_day ? "+" : "-"}{sr.avg_opus_usd_per_day > 0 ? Math.round(Math.abs(opusUsd / sr.avg_opus_usd_per_day - 1) * 100) : 0}% vs since routing).</p>
         </div>
       ) : null}
-      <div className="mt-4 border-t pt-3" data-testid="kind-baselines">
+      {!viewOnly && <div className="mt-4 border-t pt-3" data-testid="kind-baselines">
         <p className="mb-1 text-xs text-muted-foreground">Baselines: save a period to compare later (average Opus tokens per day, this range: <span className="font-medium text-foreground tabular-nums">{compact(opusAll / n)}</span>; on workers and subagents: <span className="font-medium text-foreground tabular-nums">{compact(helpers)}</span>)</p>
         {baselines.length ? (
           <ul className="mb-2 flex flex-col gap-0.5 text-sm">{baselines.map((b) => <li key={b.id} className="flex justify-between gap-3"><span className="truncate" title={`${b.from_day} to ${b.to_day}`}>{b.name} <span className="text-xs text-muted-foreground">({b.from_day} to {b.to_day})</span></span><span className="tabular-nums">{usd(b.snapshot.avg_opus_usd_per_day)} Opus / day</span></li>)}</ul>
@@ -113,7 +113,7 @@ export function KindCard({ d, onOpen }: { d: DashboardResponse; onOpen: (id: str
           <input className="h-8 min-w-0 flex-1 rounded-md border bg-background px-2 text-sm" aria-label="Baseline name" placeholder="Name, e.g. After routing" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           <Button type="submit" variant="outline" size="sm" disabled={!name.trim()}>Save this range as baseline</Button>
         </form>
-      </div>
+      </div>}
     </section>
   );
 }

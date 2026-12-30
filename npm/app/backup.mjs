@@ -6,7 +6,7 @@ import { StringDecoder } from "node:string_decoder";
 import { createGunzip, createGzip } from "node:zlib";
 
 const FORMAT = "claude-token-tracker-backup";
-const SKIP = ["schema_version", "card_cache", "open_codes"]; // rebuilt by the app
+const SKIP = ["schema_version", "card_cache", "open_codes", "view_keys", "view_sessions"]; // caches and sign-ins stay off the backup
 const q = (name) => `"${name.replaceAll('"', '""')}"`;
 const tables = async (c) => (await c.query("select tablename as t from pg_tables where schemaname = 'public' order by 1")).rows.map((r) => r.t).filter((t) => !SKIP.includes(t));
 

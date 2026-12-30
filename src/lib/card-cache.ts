@@ -1,6 +1,7 @@
 // Stored dashboard cards: a fresh one is served from card_cache, a stale one is served while it refreshes.
 import { createHash } from "node:crypto";
 import { after } from "next/server";
+import type { Person } from "./auth";
 import { BadRequest } from "./errors";
 import { normalizeAccountSpec } from "./accounts-shared";
 import { query } from "./db";
@@ -187,6 +188,10 @@ async function load(route: string, person: string, input: string, compute: Compu
   return { body: row.body, stale: true };
 }
 
+// View cards can contain fewer fields than full cards. A colon is not a valid person id.
+const viewId = (id: string) => `view:${id}`;
+export const cardPerson = (p: Person) => p.viewOnly ? viewId(p.id) : p.id;
+
 const memo = ttlCache<Card>(API_TTL_MS);
 export async function cachedCard(route: string, person: string, input: string, compute: Compute): Promise<Card> {
   const k = `${route}|${person}|${input}`;
@@ -198,7 +203,7 @@ export async function cachedCard(route: string, person: string, input: string, c
 export async function dropCards(opts: { person?: string; routes?: string[] } = {}): Promise<void> {
   clearTtlCaches();
   const where = ["route <> $1"], params: unknown[] = [WARM_KEY];
-  if (opts.person) { params.push(opts.person); where.push(`person = $${params.length}`); }
+  if (opts.person) { params.push([opts.person, viewId(opts.person)]); where.push(`person = any($${params.length}::text[])`); }
   if (opts.routes) { params.push(opts.routes); where.push(`route = any($${params.length})`); }
   await query(`delete from card_cache where ${where.join(" and ")}`, params);
 }

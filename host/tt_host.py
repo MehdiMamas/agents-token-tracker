@@ -222,7 +222,10 @@ class Host:
         name = "tracker-%s.dump" % datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
         tmp, final = self.path("backups", name + ".part"), self.path("backups", name)
         try:
-            code, out = self.call([self.pg("pg_dump"), "-w", "-Fc", "--no-owner", "--no-acl", "-f", tmp], self.pg_env(), timeout=1800)
+            # A restore must not bring back a revoked view key or its browser sessions.
+            args = [self.pg("pg_dump"), "-w", "-Fc", "--no-owner", "--no-acl",
+                    "--exclude-table-data=public.view_keys", "--exclude-table-data=public.view_sessions", "-f", tmp]
+            code, out = self.call(args, self.pg_env(), timeout=1800)
             if not code:
                 code, out = self.call([self.pg("pg_restore"), "-l", tmp], timeout=120)
             if code:

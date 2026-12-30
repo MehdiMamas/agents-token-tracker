@@ -24,7 +24,7 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
 }
 
 export function DataHealth({ d, now }: { d: DashboardResponse; now: number }) {
-  const { account, data, tool } = useDash();
+  const { account, data, tool, viewOnly } = useDash();
   const q = useQuality(data);
   const one = singleAccount(account);
   const [infos, setInfos] = useState<Info[] | null>(null);
@@ -69,7 +69,7 @@ export function DataHealth({ d, now }: { d: DashboardResponse; now: number }) {
             <p className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><CircleCheck className="size-3.5" aria-hidden />{status}</p>
           </li>))}</ul>
       </details>
-      {plan !== "none" && (pv || !one) ? (
+      {!viewOnly && plan !== "none" && (pv || !one) ? (
         <details className="rounded-lg border px-3 py-2 text-sm">
           <summary className="cursor-pointer py-1 font-medium">Plan and price</summary>
           <div className="mt-2">

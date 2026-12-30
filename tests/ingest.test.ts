@@ -209,7 +209,7 @@ describe("sign-in and plugin routes", () => {
     const url = "http://localhost:47654", via = { host: "pc.tail1.ts.net", "x-forwarded-host": "pc.tail1.ts.net", "x-forwarded-proto": "https" };
     const signIn = (key: string) => login(new Request(`${url}/api/login`, { method: "POST", headers: via, body: new URLSearchParams({ key, next: "/spend?x=1#a" }) }));
     const { path } = await (await openLink(post("/api/open-link", {}))).json();
-    const answers = [await authOpen(new Request(url + path, { headers: via })), await signIn(KEY), await signIn("nope"), logout()];
+    const answers = [await authOpen(new Request(url + path, { headers: via })), await signIn(KEY), await signIn("nope"), await logout(new Request(`${url}/api/logout`, { method: "POST" }))];
     expect(answers.map((r) => r.headers.get("location"))).toEqual(["/", "https://pc.tail1.ts.net/spend?x=1#a", "/login?error=1", "/login"]);
     const script = await (await installer(new Request(`${url}/api/installer`, { headers: { ...via, authorization: `Bearer ${KEY}` } }))).text();
     expect(script).toContain('DEFAULT_ENDPOINT = "https://pc.tail1.ts.net"');

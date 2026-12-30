@@ -1,6 +1,6 @@
 // Shared bits of the thin routes: Bearer guard, JSON body, and the error-to-response map for uploads (v4 SpecApi2, SpecApi5).
 import { NextResponse } from "next/server";
-import { personFromBearer, personFromRequest, requireAdmin } from "./auth";
+import { personFromBearer, personFromRequest, requireAdmin, viewCredential, viewForbidden } from "./auth";
 import { isUnreachable, dbUnavailableResponse } from "./db";
 import { BadRequest, Forbidden, json } from "./errors";
 import { isLocal } from "./local";
@@ -10,11 +10,13 @@ export const invalidKey = () => json({ error: "invalid key" }, 401);
 
 /** A Bearer-only guard: the person's id, or the 401 to return. */
 export async function bearerPerson(req: Request): Promise<{ person: string } | { response: Response }> {
+  if (viewCredential(req.headers)) return { response: viewForbidden() };
   const person = await personFromBearer(req);
   return person ? { person } : { response: invalidKey() };
 }
 /** Bearer or cookie. */
 export async function anyPerson(req: Request): Promise<{ person: string } | { response: Response }> {
+  if (viewCredential(req.headers)) return { response: viewForbidden() };
   const person = await personFromRequest(req);
   return person ? { person } : { response: invalidKey() };
 }

@@ -252,6 +252,15 @@ export const SCHEMA: string[] = [
     created_at timestamptz not null default now(),
     revoked_at timestamptz)`,
 
+  // View access follows the owner. Removing it also invalidates every browser session.
+  `create table if not exists view_keys (
+    owner text primary key references people(id) on delete cascade,
+    key_hash text not null unique)`,
+  `create table if not exists view_sessions (
+    session_hash text primary key,
+    key_hash text not null references view_keys(key_hash) on delete cascade,
+    expires_at timestamptz not null)`,
+
   // 16 person_accounts (admin override of a scoped person's accounts; mode add | remove)
   `create table if not exists person_accounts (
     person text not null,

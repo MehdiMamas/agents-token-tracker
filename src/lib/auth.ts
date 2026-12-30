@@ -5,10 +5,11 @@ import { json } from "./errors";
 import { isLocal, skipsSignIn } from "./local";
 import { unknownNames, type Viewer } from "./scope";
 import { ttlCache } from "./ttl-cache";
+import { canViewApi } from "./view-rules";
 
 export type Role = "admin" | "member";
 export type Scope = "all" | "account" | "own";
-export type Person = { id: string; name: string; role: Role; scope: Scope };
+export type Person = { id: string; name: string; role: Role; scope: Scope; viewOnly?: true };
 
 export const COOKIE = "ctt_key";
 export const COOKIE_DAYS = 365;
@@ -120,19 +121,51 @@ export function resetAuthCaches() {
   resetSeed();
 }
 
-/** A revoke can take up to a minute on another server instance. */
+// View keys and their browser sessions never use the full-key cache or outage fallback.
+export const VIEW_KEY_PREFIX = "ctt_view_";
+export const VIEW_SESSION_PREFIX = "ctt_view_session_";
+// Restrict the namespace to generated credentials. Short legacy full keys can contain arbitrary text.
+export const isViewCredential = (key?: string | null) => /^ctt_view_(?:session_)?[a-f0-9]{64}$/.test(key?.trim() ?? "");
+export const isOwner = (p: Person) => !p.viewOnly && p.role === "admin" && p.id === keyTable()[0]?.[0];
+const bearerKey = (h: Headers) => /^Bearer\s+(.+)$/i.exec(h.get("authorization") ?? "")?.[1]?.trim();
+
+// A view credential must never fall through to an owner cookie or a local sign-in.
+export function viewCredential(h: Headers): string | null {
+  const bearer = bearerKey(h), cookie = keyFromCookieHeader(h.get("cookie"));
+  if (bearer && isViewCredential(bearer)) return bearer;
+  return isViewCredential(cookie) ? cookie : null;
+}
+
+async function viewPerson(hash: string, session: boolean): Promise<Person | null> {
+  if (!dbConfigured()) return null;
+  const credential = session
+    ? "(select key_hash from view_sessions where session_hash = $1 and expires_at > now())"
+    : "$1";
+  try {
+    const [r] = await query<Row>(
+      `select p.id, p.name, p.role, p.scope from view_keys v join people p on p.id = v.owner
+       where v.key_hash = ${credential} and p.role = 'admin' and p.revoked_at is null and p.id = $2`,
+      [hash, keyTable()[0]?.[0] ?? null], "main");
+    return r ? { ...toPerson(r), role: "member", viewOnly: true } : null;
+  } catch (e) {
+    if (isUnreachable(e)) return null;
+    throw e;
+  }
+}
+
+/** Only a full key can stay cached for up to a minute on another instance. */
 export async function authForKey(key: string | null | undefined): Promise<Person | null> {
   const k = key?.trim();
   if (!k) return null;
   const hash = sha256Hex(k);
+  if (isViewCredential(k)) return viewPerson(hash, k.startsWith(VIEW_SESSION_PREFIX));
   const p = await keyCache(hash, () => lookupKey(hash));
   if (!p) keyCache.drop(hash); // misses are not kept
   return p;
 }
 
 export function authFromBearer(req: Request): Promise<Person | null> {
-  const m = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "");
-  return m ? authForKey(m[1]) : Promise.resolve(null);
+  return authForKey(bearerKey(req.headers));
 }
 
 export function keyFromCookieHeader(header: string | null | undefined): string | null {
@@ -150,6 +183,8 @@ export async function localOwner(h: Headers, method = "GET", strict = false): Pr
 }
 
 export async function authFromRequest(req: Request): Promise<Person | null> {
+  const view = viewCredential(req.headers);
+  if (view) return authForKey(view);
   return (await authFromBearer(req)) ?? (await authForKey(keyFromCookieHeader(req.headers.get("cookie")))) ?? localOwner(req.headers, req.method, true);
 }
 export const personForKey = async (key: string | null | undefined) => (await authForKey(key))?.id ?? null;
@@ -164,7 +199,10 @@ export async function personById(id: string): Promise<Person | null> {
 const deny = (status: number, error: string, noStore: boolean) =>
   json({ error }, status, noStore ? { "cache-control": "no-store" } : {});
 
+export const viewForbidden = () => deny(403, "forbidden", true);
+
 export async function requirePerson(req: Request, noStore = true): Promise<{ person: Person } | { response: Response }> {
+  if (viewCredential(req.headers) && !canViewApi(req.method, new URL(req.url).pathname)) return { response: viewForbidden() };
   const person = await authFromRequest(req);
   return person ? { person } : { response: deny(401, "unauthorized", noStore) };
 }

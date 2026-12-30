@@ -1,6 +1,9 @@
 import { cookies, headers } from "next/headers";
-import { COOKIE, authForKey, localOwner, type Person } from "./auth";
+import { COOKIE, authForKey, localOwner, viewCredential, type Person } from "./auth";
 
-/** Who is looking at this page: the key cookie, or the owner on their own PC. */
-export const pagePerson = async (): Promise<Person | null> =>
-  (await authForKey((await cookies()).get(COOKIE)?.value)) ?? localOwner(await headers());
+/** A revoked view cookie must never fall back to a local owner. */
+export async function pagePerson(): Promise<Person | null> {
+  const h = await headers(), view = viewCredential(h);
+  if (view) return authForKey(view);
+  return (await authForKey((await cookies()).get(COOKIE)?.value)) ?? localOwner(h);
+}

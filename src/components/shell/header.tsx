@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { listAccounts } from "@/lib/accounts";
 import { ACCOUNT_COOKIE, normalizeAccountSpec } from "@/lib/accounts-shared";
-import type { Person } from "@/lib/auth";
+import { isOwner, type Person } from "@/lib/auth";
 import { viewerOf } from "@/lib/viewer";
 import { AccountButton } from "./account-button";
 import { LiveStatus } from "./live-status";
@@ -28,7 +28,7 @@ export async function Header({ person, accounts }: { person: Person; accounts: N
         <Suspense><AccountButton accounts={accounts} remembered={remembered} /></Suspense>
         <div className="ml-auto flex items-center gap-1">
           <LiveStatus />
-          <UserMenu person={person.name} admin={person.role === "admin"} local={isLocal()} />
+          <UserMenu owner={isOwner(person)} person={person.name} admin={person.role === "admin"} local={isLocal()} />
         </div>
       </div>
       <div data-testid="header-row-2" className="flex flex-wrap items-center gap-2">

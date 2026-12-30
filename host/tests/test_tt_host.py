@@ -40,6 +40,14 @@ class HostTest(unittest.TestCase):
         self.assertEqual(len(self.h.backups()), 7)
         self.assertEqual(self.h.backups()[-1], name)
 
+    def test_backup_leaves_out_view_access(self):
+        self.h.call = mock.Mock(side_effect=self.dumps())
+        self.h.backup()
+        args = self.h.call.call_args_list[0][0][0]
+        self.assertEqual(args[0], "pg_dump")
+        for table in ["view_keys", "view_sessions"]:
+            self.assertIn("--exclude-table-data=public." + table, args)
+
     def test_failed_backup_removes_nothing(self):
         self.old(9)
         self.h.call = self.dumps(1)

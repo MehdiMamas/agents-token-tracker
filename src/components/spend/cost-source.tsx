@@ -73,7 +73,7 @@ export function RecentRuns({ runs, tz }: { runs: Recent[]; tz: string }) {
 }
 
 export function CiCard({ d, ci, onChanged }: { d: DashboardResponse; ci: Ci | null; onChanged: () => void }) {
-  const { tz, account, range } = useDash();
+  const { tz, account, range, viewOnly } = useDash();
   const accounts = useCard<{ accounts: { account: string; email?: string | null }[] }>("accounts", d, account, tz, false).data?.accounts;
   const bind = (pc: string, account: string) => fetch("/api/ci/bind", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pc, account }) }).then(onChanged).catch(() => {});
   const cov = ci?.coverage;
@@ -103,13 +103,13 @@ export function CiCard({ d, ci, onChanged }: { d: DashboardResponse; ci: Ci | nu
                   <span className="block text-xs text-muted-foreground">secret {s.credential} · {s.runs} runs · last {s.last_run ? <time dateTime={s.last_run} title={s.last_run}>{stampLong(s.last_run, tz)}</time> : "-"}{s.last_run_url ? <> (<a href={s.last_run_url} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">open</a>)</> : null}</span>
                   <span className="block text-xs text-muted-foreground">workflow {s.workflows.join(", ")} · by {s.actors.join(", ")} ({s.events.join(", ")}) · runner {s.runner_os.join(", ")}</span>
                 </span>
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                {!viewOnly && <label className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{s.account ? "Account" : "Account unknown, pick one"}</span>
                   <select aria-label={`Account for ${s.repo} ${s.credential}`} data-testid="ci-bind" className="max-w-48 rounded-md border bg-background px-2 py-1 text-sm text-foreground" value={s.account ?? "unknown"} onChange={(e) => bind(s.pc, e.target.value)}>
                     <option value="unknown">Unknown</option>
                     {(accounts ?? []).map((a) => <option key={a.account} value={a.account}>{a.email ?? a.account}</option>)}
                   </select>
-                </label>
+                </label>}
               </li>
             ))}
           </ul>

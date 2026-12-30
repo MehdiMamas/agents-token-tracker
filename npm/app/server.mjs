@@ -40,6 +40,8 @@ const handlers = {
 const need = () => { if (!db) throw new Error(settings.databaseUrl ? "this server uses DATABASE_URL: back that database up with its own tools" : "the dashboard is still starting, try again in a minute"); return db; };
 /** The key in settings.json is the owner's, and every other key ends. */
 const onlyKey = async (tx, owner) => {
+  // share --off can rotate the owner key before the new schema has run.
+  if ((await tx.query("select to_regclass('public.view_keys') as t")).rows[0].t) await tx.query("delete from view_keys");
   await tx.query("insert into people (id, name, key_hash, role, scope) values ($1, $2, $3, 'admin', 'all') on conflict (id) do update set key_hash = excluded.key_hash, revoked_at = null", [owner, owner.charAt(0).toUpperCase() + owner.slice(1), keyHash]);
   await tx.query("update people set revoked_at = now() where id <> $1 and revoked_at is null", [owner]);
 };

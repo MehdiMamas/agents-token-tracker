@@ -11,7 +11,9 @@ import { viewerOf } from "@/lib/viewer";
 async function guard(req: Request, person: Person): Promise<string> {
   const account = singleAccount(new URL(req.url).searchParams.get("account"));
   if (!account) throw new BadRequest("account must be one account id");
-  if (!canManagePlan(await viewerOf(person), person.role === "admin", account)) throw new Forbidden("forbidden");
+  const viewer = await viewerOf(person);
+  const readAll = person.viewOnly && !viewer && req.method === "GET";
+  if (!readAll && !canManagePlan(viewer, person.role === "admin", account)) throw new Forbidden("forbidden");
   return account;
 }
 
