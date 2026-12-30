@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -291,6 +292,11 @@ class BehindAProxy(unittest.TestCase):
         class Dashboard(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 self.rfile.read(int(self.headers.get("content-length") or 0))
+                if self.path == "/redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "/other")
+                    self.end_headers()
+                    return
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(b'{"code": "c"}')
@@ -309,6 +315,12 @@ class BehindAProxy(unittest.TestCase):
                     mock.patch.object(tracker, "UPLOADED_PATH", os.path.join(d, "uploaded.json")), mock.patch.object(tracker.time, "sleep", lambda s: None):
                 self.assertEqual(tracker.http_get(cfg, "/api/x"), b'{"code": "c"}')
                 self.assertEqual(tracker.post(cfg, {}), {"code": "c"})
+                # A local endpoint must stay local, even if it returns a redirect.
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    install.get_json(cfg["endpoint"] + "/redirect", "k")
+                self.assertEqual(error.exception.code, 302)
+                with self.assertRaisesRegex(RuntimeError, "HTTP 302"):
+                    tracker.post(cfg, {}, "/redirect")
                 self.assertEqual(tracker.limit_reset_call(cfg, "POST", {}), (200, {"code": "c"}))
                 self.assertEqual(tray.fetch_open_code(cfg["endpoint"], "k"), "c")
                 self.assertEqual(install.get_json(cfg["endpoint"] + "/api/whoami", "k"), {"code": "c"})

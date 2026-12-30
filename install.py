@@ -85,11 +85,17 @@ def write_json(path, data, indent=None):
         raise
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Keep authenticated local requests on the configured dashboard."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def get_json(url, key):
     headers = {"User-Agent": "claude-token-tracker-installer", "Authorization": "Bearer " + key}
     # Unlike a browser, urllib sends 127.0.0.1 through a web proxy too; a dashboard on this PC is asked directly.
     local = urllib.parse.urlsplit(url).hostname in ("127.0.0.1", "localhost")
-    open_url = urllib.request.build_opener(urllib.request.ProxyHandler({})).open if local else urllib.request.urlopen
+    open_url = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect()).open if local else urllib.request.urlopen
     with open_url(urllib.request.Request(url, headers=headers), timeout=60) as resp:
         return json.loads(resp.read().decode("utf-8"))
 

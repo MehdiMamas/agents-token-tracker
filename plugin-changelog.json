@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.25.1",
+    "date": "2026-12-30",
+    "notes": [
+      "The installer and plugin no longer follow redirects when contacting a dashboard on this computer."
+    ]
+  },
+  {
     "version": "1.25.0",
     "date": "2026-12-30",
     "notes": [
