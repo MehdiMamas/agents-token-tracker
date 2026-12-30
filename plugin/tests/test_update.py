@@ -279,6 +279,9 @@ class InstallTest(unittest.TestCase):
             p = mock.patch.object(install, name, value)
             p.start()
             self.addCleanup(p.stop)
+        which = mock.patch.object(install.shutil, "which", lambda cmd, *a, **k: "/usr/bin/" + cmd)  # Claude Code is there
+        which.start()
+        self.addCleanup(which.stop)
         env, out = mock.patch.dict(os.environ, {"CLAUDE_TOKEN_TRACKER_DIR": self.dir}), mock.patch("builtins.print")
         env.start()
         self.addCleanup(env.stop)
