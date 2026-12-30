@@ -198,10 +198,10 @@ const cleanId = (x: unknown) => (typeof x === "string" && x.length > 0 && x.leng
 export function normalizePersisted(x: unknown): Persisted {
   const o = isObj(x) ? x : {}, s = isObj(o.openSession) ? o.openSession : {};
   const pc = cleanId(s.pc), id = cleanId(s.id);
-  // A past week is not remembered: the page always opens on the current window (shift is kept in memory for the session by the provider).
+  // A new tab starts on the current window. Only the active tab remembers a past week or part of it.
   const range = normalizeRange(o.range);
   if ("shift" in range) delete range.shift;
-  if ("period" in range) delete range.period; // it counts resets of the week on show, so it is kept in memory with the shift
+  if ("period" in range) delete range.period;
   return { filters: clearFilters(), range, by: normalizeBy(o.by), metric: normalizeMetric(o.metric), pctWindow: normalizePctWindow(o.pctWindow), paused: o.paused === true, openSession: pc && id ? { pc, id } : null };
 }
 export function loadPersisted(s: Store | null = store()): Persisted {

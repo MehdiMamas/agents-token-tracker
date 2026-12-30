@@ -4,7 +4,6 @@ import { Command } from "cmdk";
 import { Check, GitBranch, ListFilter, Minus, Monitor, Search, X } from "lucide-react";
 import { useDash } from "@/components/dashboard/state";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { buttonClass } from "@/components/ui/button";
 import { FACETS, type Facet, type FacetOption, NO_PROJECT } from "@/lib/dashboard-types";
 import { clearFilters, groupModelsByTier, hasFilters, pills, removeValue, tierState, toggleTier, toggleValue } from "@/lib/filters";
 import { sourceLabel } from "@/lib/source";
@@ -70,11 +69,11 @@ export function FilterButton() {
   const { filters } = useDash();
   const n = FACETS.reduce((s, f) => s + filters[f].length, 0);
   return (
-    <div className="sm:ml-auto">
+    <div className="shrink-0">
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" className={buttonClass("outline", "sm", "min-h-11 gap-1.5 px-2.5 sm:min-h-8")}>
-            <ListFilter className="size-3.5" aria-hidden />Filter
+          <button type="button" aria-label="Filter" className="picker">
+            <ListFilter className="size-4" aria-hidden /><span className="hidden sm:inline">Filter</span>
             {n > 0 ? <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{n}</span> : null}
           </button>
         </PopoverTrigger>
@@ -102,7 +101,7 @@ export function FilterPills() {
   if (!hasFilters(filters)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div className="scrollbar-thin -mr-4 flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 pr-4 sm:mr-0 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
+      <div className="scrollbar-thin flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0 sm:pr-0">
         {pills(filters, facets).map((p) => (
           <span key={`${p.facet}:${p.value}`} data-testid="filter-pill" className="inline-flex h-7 shrink-0 items-center gap-1 rounded-full border bg-card pl-2.5 pr-1 text-sm">
             <span className="text-muted-foreground">{FACET_LABEL[p.facet]}:</span>

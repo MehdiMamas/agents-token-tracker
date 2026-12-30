@@ -52,3 +52,16 @@ export function summarize(range: { from: string; to: string }, tz = "UTC"): stri
   const a = zoneAbbr(tz, boundStart(range.from, tz)), b = rangeZone(range, tz);
   return `${boundLabel(range.from, false, tz)}${a === b ? "" : ` ${a}`} → ${boundLabel(range.to, true, tz)} ${b} · ${spanHours(range.from, range.to, tz)} h`;
 }
+
+/** Day bounds are already local calendar dates. Hour bounds are UTC and the end is exclusive. */
+export function rangeCaption(r: { from: string; to: string; tz: string }): string {
+  const { from, to, tz } = r;
+  const a = zoneAbbr(tz, boundStart(from, tz)), b = rangeZone(r, tz);
+  if (from.length > 10 || to.length > 10) {
+    return `${boundLabel(from, false, tz)}${a === b ? "" : " " + a} – ${boundLabel(to, true, tz)} · ${b}`;
+  }
+  const day = (s: string) => `${MONTHS[Number(s.slice(5, 7)) - 1]} ${Number(s.slice(8))}`;
+  const start = from.slice(0, 4) === to.slice(0, 4) ? day(from) : `${day(from)}, ${from.slice(0, 4)}`;
+  const end = from.slice(0, 7) === to.slice(0, 7) ? Number(to.slice(8)) : day(to);
+  return `${start}${from === to ? "" : " – " + end}, ${to.slice(0, 4)} · ${a === b ? b : tz}`;
+}

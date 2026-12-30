@@ -2,23 +2,26 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f5f6f8; --foreground: #121620; --card: #fff; --card-foreground: #121620;
-  --popover: #fff; --popover-foreground: #121620; --primary: #1d2433; --primary-foreground: #fff;
-  --secondary: #eef0f3; --secondary-foreground: #1d2433; --muted: #eef0f3; --muted-foreground: #5a6372;
-  --accent: #eef0f3; --accent-foreground: #1d2433; --destructive: #dc2626; --border: #e2e5ea; --input: #e2e5ea; --ring: #7a8394;
-  --grid: #eceef2; --baseline: #c9ced6; --bar: #9aa3b1; --warn: #b45309; --crit: #dc2626;
+  --background: #f5f7fb; --foreground: #141f39; --card: #fff; --card-foreground: #141f39;
+  --popover: #fff; --popover-foreground: #141f39; --primary: #151e35; --primary-foreground: #fff;
+  --secondary: #edf1f8; --secondary-foreground: #151e35; --muted: #edf1f8; --muted-foreground: #536383;
+  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #dc2626; --border: #dce4f2; --input: #dce4f2; --ring: #3a58e8;
+  --grid: #e8edf7; --baseline: #c2ccdf; --bar: #98a9c5; --warn: #b45309; --crit: #dc2626;
   --tier-opus: #eb6834; --tier-opus-helper: #f5b08f; --tier-sonnet: #2a78d6; --tier-haiku: #1baf7a; --tier-fable: #6250d6; --tier-astra: #c2378f; --tier-sol: #b57a00; --tier-terra: #2f8a4c; --tier-luna: #4d7fa8; --tier-gpt: #7a6a5d; --tier-other: #8b919c;
+  --brand: #304fe0; --brand-soft: #eaf0ff; --brand-mark: #3555f4;
   --radius: .625rem;
 }
 .dark {
-  --background: #0d1015; --foreground: #e8ebf0; --card: #151920; --card-foreground: #e8ebf0;
-  --popover: #151920; --popover-foreground: #e8ebf0; --primary: #e8ebf0; --primary-foreground: #0d1015;
-  --secondary: #1c2129; --secondary-foreground: #e8ebf0; --muted: #1c2129; --muted-foreground: #9aa3b1;
-  --accent: #1c2129; --accent-foreground: #e8ebf0; --destructive: #f87171; --border: #262b35; --input: #262b35; --ring: #5b6575;
-  --grid: #1f242d; --baseline: #353b47; --bar: #4b5361; --warn: #f59e0b; --crit: #f87171;
+  --brand: #a0b5ff; --brand-soft: #223458; --brand-mark: #849eff;
+  --background: #0c1323; --foreground: #ecf2ff; --card: #141e32; --card-foreground: #ecf2ff;
+  --popover: #141e32; --popover-foreground: #ecf2ff; --primary: #ecf2ff; --primary-foreground: #0c1323;
+  --secondary: #202e47; --secondary-foreground: #ecf2ff; --muted: #202e47; --muted-foreground: #a8b9d6;
+  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #f87171; --border: #2a3954; --input: #2a3954; --ring: #8ba6ff;
+  --grid: #24344c; --baseline: #394966; --bar: #7487a5; --warn: #f59e0b; --crit: #f87171;
   --tier-opus: #d95926; --tier-opus-helper: #f0a57f; --tier-sonnet: #3987e5; --tier-haiku: #199e70; --tier-fable: #9085e9; --tier-astra: #e062b0; --tier-sol: #d99a1c; --tier-terra: #4aa868; --tier-luna: #6fa3cc; --tier-gpt: #a08d7c; --tier-other: #6b7280;
 }
 @theme inline {
+  --color-brand: var(--brand); --color-brand-soft: var(--brand-soft); --color-brand-mark: var(--brand-mark);
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background); --color-foreground: var(--foreground);
@@ -38,4 +41,24 @@
 @layer base {
   * { @apply border-border outline-ring/50; }
   body { @apply bg-background text-foreground antialiased; font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .frame {
+    width: 100%;
+    max-width: 79rem;
+    margin-inline: auto;
+    padding-inline: max(clamp(.875rem, 3.5vw, 2.25rem), env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  .page-heading { @apply text-[1.625rem] leading-tight font-bold tracking-[-.045em] sm:text-[2rem]; }
+  .panel { @apply rounded-xl border bg-card text-card-foreground; }
+  .panel, .dashboard :where(section, article, div).bg-card.rounded-xl {
+    box-shadow: 0 2px 5px rgb(19 39 80 / 2%);
+  }
+  .picker {
+    @apply inline-flex h-11 min-w-0 items-center justify-center gap-2 rounded-lg border bg-card px-3 text-sm font-medium whitespace-nowrap transition-colors hover:border-brand/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-expanded:border-brand/55 sm:h-10;
+  }
+  .frame-action {
+    @apply inline-flex size-10 max-[355px]:w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9;
+  }
 }
