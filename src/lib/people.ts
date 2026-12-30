@@ -35,7 +35,12 @@ export async function editPerson(id: string, patch: { name?: string; role?: Role
   const role = patch.role ?? cur.role;
   if (cur.role === "admin" && role !== "admin" && !cur.revoked_at && !(await otherAdmin(id))) return { ok: false, status: 409, error: "cannot demote the last admin" };
   const name = patch.name ?? cur.name, scope = patch.scope ?? cur.scope;
-  await query("update people set name = $2, role = $3, scope = $4 where id = $1", [id, name, role, scope], "main");
+  // Demotion must end the key and its sessions even if the person is promoted again.
+  await query(
+    `with changed as (
+       update people set name = $2, role = $3, scope = $4 where id = $1 returning id, role
+     ) delete from view_keys where owner in (select id from changed where role <> 'admin')`,
+    [id, name, role, scope], "main");
   await dropCards({ person: id });
   return { ok: true, person: { id, name, role, scope, created_at: cur.created_at, revoked_at: cur.revoked_at } };
 }
@@ -57,7 +62,11 @@ export async function revokePerson(id: string): Promise<Done | Fail> {
   const [cur] = await query<{ id: string; name: string; role: string; scope: string; revoked_at: unknown; created_at: unknown }>("select * from people where id = $1", [id], "main");
   if (!cur) return NO_SUCH;
   if (cur.role === "admin" && !cur.revoked_at && !(await otherAdmin(id))) return { ok: false, status: 409, error: "cannot revoke the last admin" };
-  const [row] = await query<{ revoked_at: unknown }>("update people set revoked_at = coalesce(revoked_at, now()) where id = $1 returning revoked_at", [id], "main");
+  const [row] = await query<{ revoked_at: unknown }>(
+    `with changed as (
+       update people set revoked_at = coalesce(revoked_at, now()) where id = $1 returning id, revoked_at
+     ), removed as (delete from view_keys where owner in (select id from changed))
+     select revoked_at from changed`, [id], "main");
   await dropCards({ person: id });
   clearTtlCaches();
   return { ok: true, person: { id: cur.id, name: cur.name, role: cur.role, scope: cur.scope, created_at: cur.created_at, revoked_at: row.revoked_at } };

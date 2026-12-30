@@ -11,9 +11,9 @@ import { GET as detail } from "@/app/api/session/[id]/route";
 import { GET as status, POST as create, DELETE as revoke } from "@/app/api/view-key/route";
 import { GET as who } from "@/app/api/whoami/route";
 import { GET as open } from "@/app/auth/open/route";
-import { COOKIE, authForKey, resetAuthCaches, sha256Hex } from "@/lib/auth";
+import { COOKIE, authForKey, ensureSeeded, resetAuthCaches, sha256Hex } from "@/lib/auth";
 import { DbUnavailable, query, setTestDb } from "@/lib/db";
-import { editPerson, newKey, regenerateKey } from "@/lib/people";
+import { addPerson, editPerson, newKey, regenerateKey, revokePerson } from "@/lib/people";
 import { clearTtlCaches } from "@/lib/ttl-cache";
 import { VIEW_RULES, canViewApi } from "@/lib/view-rules";
 import { proxy } from "@/proxy";
@@ -28,8 +28,8 @@ const manage = (method: string, key = owner) => request("view-key", method, { ..
 const identity = (headers: Record<string, string>) => who(request("whoami", "GET", headers));
 const signIn = (key: string) => login(new Request(address("login"), { method: "POST", body: new URLSearchParams({ key }) }));
 const cookieOf = (r: Response) => (r.headers.get("set-cookie") ?? "").split(";")[0];
-const issue = async () => {
-  const res = await create(manage("POST"));
+const issue = async (key = owner) => {
+  const res = await create(manage("POST", key));
   expect(res.status).toBe(201);
   expect(res.headers.get("cache-control")).toBe("no-store");
   return (await res.json()).key as string;
@@ -188,6 +188,67 @@ it("ends view access when the owner regenerates the full key", async () => {
     expect(await query("select 1 from view_keys union all select 1 from view_sessions")).toHaveLength(0);
   } finally {
     await query("update people set key_hash = $1 where id = 'owner'", [sha256Hex(owner)]);
+    resetAuthCaches();
+  }
+});
+
+// A PC host keeps full sign-ins in people. Other deployments nominate the first configured person.
+it.each(["PC host", "configured"])("keeps view keys separate and checks the active admin on every request (%s)", async (setup) => {
+  const configured = process.env.TRACKER_KEYS;
+  await ensureSeeded();
+  const second = await addPerson("Second", "admin", "own");
+  if (setup === "PC host") vi.stubEnv("TRACKER_KEYS", undefined);
+  const home = (cookie: string) => proxy(new NextRequest(new URL("/", address("")), { headers: { cookie } }));
+  const checkAccess = async (key: string, cookie: string, allowed: boolean) => {
+    expect((await identity(bearer(key))).status).toBe(allowed ? 200 : 401);
+    expect((await identity({ cookie })).status).toBe(allowed ? 200 : 401);
+    expect((await home(cookie)).status).toBe(allowed ? 200 : 307);
+  };
+  try {
+    expect((await create(manage("POST", member))).status).toBe(403);
+    expect((await status(manage("GET", member))).status).toBe(403);
+    expect((await revoke(manage("DELETE", member))).status).toBe(403);
+    const key = await issue(), cookie = cookieOf(await signIn(key));
+    await checkAccess(key, cookie, true);
+    expect((await proxy(new NextRequest(request("ingest", "POST", { cookie })))).status).toBe(403);
+    if (setup === "PC host") {
+      expect(await (await status(manage("GET", second.key))).json()).toEqual({ active: false });
+      const other = await issue(second.key), browser = cookieOf(await signIn(other));
+      expect(await (await identity({ cookie: browser })).json()).toMatchObject({ person: second.person.id, role: "member", scope: "own" });
+      expect(await (await status(manage("GET", second.key))).json()).toEqual({ active: true });
+      // A newly configured owner also limits already-issued credentials.
+      vi.stubEnv("TRACKER_KEYS", configured);
+      await checkAccess(other, browser, false);
+      await checkAccess(key, cookie, true);
+      vi.stubEnv("TRACKER_KEYS", undefined);
+      expect((await revoke(manage("DELETE", second.key))).status).toBe(200);
+      await checkAccess(other, browser, false);
+      await checkAccess(key, cookie, true);
+      expect(await (await status(manage("GET"))).json()).toEqual({ active: true });
+    } else {
+      expect((await create(manage("POST", second.key))).status).toBe(403);
+      expect((await status(manage("GET", second.key))).status).toBe(403);
+      expect((await revoke(manage("DELETE", second.key))).status).toBe(403);
+    }
+
+    // Simulate another instance changing the record while the full key is still cached.
+    await query("update people set role = 'member' where id = 'owner'");
+    await checkAccess(key, cookie, false);
+    expect((await status(manage("GET"))).status).toBe(403);
+    await query("update people set role = 'admin' where id = 'owner'");
+    expect((await editPerson("owner", { role: "member" })).ok).toBe(true);
+    await checkAccess(key, cookie, false);
+    expect((await editPerson("owner", { role: "admin" })).ok).toBe(true);
+    await checkAccess(key, cookie, false);
+    const replacement = await issue(), signedIn = cookieOf(await signIn(replacement));
+    await checkAccess(replacement, signedIn, true);
+    expect((await revokePerson("owner")).ok).toBe(true);
+    await checkAccess(replacement, signedIn, false);
+    expect(await query("select 1 from view_keys union all select 1 from view_sessions")).toHaveLength(0);
+  } finally {
+    vi.stubEnv("TRACKER_KEYS", configured);
+    await query("update people set role = 'admin', revoked_at = null where id = 'owner'");
+    await query("delete from people where id = $1", [second.person.id]);
     resetAuthCaches();
   }
 });

@@ -126,7 +126,13 @@ export const VIEW_KEY_PREFIX = "ctt_view_";
 export const VIEW_SESSION_PREFIX = "ctt_view_session_";
 // Restrict the namespace to generated credentials. Short legacy full keys can contain arbitrary text.
 export const isViewCredential = (key?: string | null) => /^ctt_view_(?:session_)?[a-f0-9]{64}$/.test(key?.trim() ?? "");
-export const isOwner = (p: Person) => !p.viewOnly && p.role === "admin" && p.id === keyTable()[0]?.[0];
+
+// The PC host uses only the people table. Each active admin there owns their own view key.
+export function isOwner(p: Person | null) {
+  const first = keyTable()[0]?.[0];
+  return p?.role === "admin" && !p.viewOnly && (first === undefined || p.id === first);
+}
+
 const bearerKey = (h: Headers) => /^Bearer\s+(.+)$/i.exec(h.get("authorization") ?? "")?.[1]?.trim();
 
 // A view credential must never fall through to an owner cookie or a local sign-in.
@@ -144,9 +150,9 @@ async function viewPerson(hash: string, session: boolean): Promise<Person | null
   try {
     const [r] = await query<Row>(
       `select p.id, p.name, p.role, p.scope from view_keys v join people p on p.id = v.owner
-       where v.key_hash = ${credential} and p.role = 'admin' and p.revoked_at is null and p.id = $2`,
-      [hash, keyTable()[0]?.[0] ?? null], "main");
-    return r ? { ...toPerson(r), role: "member", viewOnly: true } : null;
+       where v.key_hash = ${credential} and p.revoked_at is null`, [hash], "main");
+    const owner = r && toPerson(r);
+    return owner && isOwner(owner) ? { ...owner, role: "member", viewOnly: true } : null;
   } catch (e) {
     if (isUnreachable(e)) return null;
     throw e;
