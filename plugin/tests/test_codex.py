@@ -269,6 +269,24 @@ class AccountTest(Base):
             self.ask()  # asked, nothing new
         self.assertEqual(len(self.posts), 1)
 
+    def test_checks_are_separate_from_history_and_require_a_successful_same_account_answer(self):
+        with mock.patch.object(tracker.time, "time", return_value=1796576000) as clock:
+            self.ask()
+            clock.return_value += 300
+            self.ask()
+            self.assertEqual(len(self.posts), 2)
+            (_, first), (_, second) = self.posts
+            self.assertEqual(set(second), {"pc", "tool", "client_version", "account", "limit_checks"})
+            self.assertEqual(second["limit_checks"], [dict(r, captured_at=clock.return_value) for r in first["limits"]])
+            clock.return_value += 300
+            self.ask(says="another")
+            clock.return_value += 300
+            self.ask(script="import sys; sys.exit(3)")
+            self.assertEqual(len(self.posts), 2)
+            clock.return_value += 900
+            self.ask()
+            self.assertEqual(self.posts[-1][1]["limits"], [dict(r, captured_at=clock.return_value) for r in first["limits"]])
+
     def test_another_account_or_a_broken_codex_sends_nothing(self):
         self.ask(says="acct-2")
         with mock.patch.object(ctt_codex, "ASK_EVERY", 0):
@@ -285,9 +303,12 @@ class AccountTest(Base):
     def test_an_unused_window_is_told_once_while_its_reset_slides(self):
         def reading(at, pct):
             return [{"window_minutes": 300, "used_pct": pct, "resets_at": at + 18000, "captured_at": at}]
-        got, _, sent = ctt_codex.news({}, reading(1000, 0.0), {})
+        got, _, sent, checks = ctt_codex.news({}, reading(1000, 0.0), {})
+        self.assertEqual(checks, [])
         self.assertEqual(len(got), 1)
-        self.assertEqual(ctt_codex.news(sent, reading(4000, 0.0), {})[0], [])
+        repeated = ctt_codex.news(sent, reading(4000, 0.0), {})
+        self.assertEqual(repeated[0], [])
+        self.assertEqual(repeated[3], [dict(got[0], captured_at=4000)])
         self.assertEqual(len(ctt_codex.news(sent, reading(4000, 2.0), {})[0]), 1)
         self.assertEqual(len(ctt_codex.news(sent, reading(20000, 0.0), {})[0]), 1)
 

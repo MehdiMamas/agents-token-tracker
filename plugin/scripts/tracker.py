@@ -14,6 +14,7 @@ import datetime
 import glob
 import hashlib
 import json
+import math
 import os
 import re
 import socket
@@ -33,7 +34,7 @@ import ctt_router  # noqa: E402
 import power  # noqa: E402
 from ctt_categories import load_rules  # noqa: E402
 from ctt_parser import parse_transcript  # noqa: E402
-from statusline import (ACCOUNT_SALT, LIMITS_PATH, claim_live, claude_json_paths, is_paused, limits_for, merge_snapshot,  # noqa: E402,F401
+from statusline import (ACCOUNT_SALT, LIMITS_PATH, claim_live, claude_json_paths, is_paused, limit_checks, limits_for, merge_snapshot,  # noqa: E402,F401
                         load_json, plan_from_tier, private_opener, read_account as _read_account, save_json, windows_sig)
 
 HOME = os.path.expanduser("~")
@@ -619,10 +620,14 @@ def _push_account(cfg, reader, state, me, rules):
     if news is None:
         return
     state["asked"] = dict(known, account=acct, at=now)  # also after a failure: not again before ASK_EVERY
-    limits, days, sent = news
-    if limits or days:
-        _post_logs(cfg, reader, dict({"pc": cfg.get("pc_name"), "client_version": CLIENT_VERSION, "rules_version": rules.version, "messages": [],
-                                      "sessions": [], "turns": [], "chat_turns": [], "limits": limits, "account_days": days}, **me))
+    limits, days, sent, checks = news
+    if limits or days or checks:
+        body = {"pc": cfg.get("pc_name"), "client_version": CLIENT_VERSION, "account": acct}
+        if limits or days:
+            body.update(me, rules_version=rules.version, messages=[], sessions=[], turns=[], chat_turns=[], limits=limits, account_days=days)
+        if checks:
+            body["limit_checks"] = checks
+        _post_logs(cfg, reader, body)
         state["asked"].update(sent)
         ctt_reader.note_limits(state, acct, limits)
 
@@ -757,7 +762,7 @@ def usage_windows(body):
     out = {}
     for name in ("five_hour", "seven_day"):
         w = body.get(name) if isinstance(body, dict) else None
-        if not isinstance(w, dict) or not isinstance(w.get("utilization"), (int, float)):
+        if not isinstance(w, dict) or type(w.get("utilization")) not in (int, float) or not math.isfinite(w["utilization"]):
             continue
         try:
             reset = datetime.datetime.fromisoformat(str(w.get("resets_at")).replace("Z", "+00:00")).timestamp()
@@ -774,6 +779,7 @@ def poll_usage(now, fetch=None):
     if isinstance(last, (int, float)) and 0 <= now - last < USAGE_EVERY:
         return 0
     save_json(path, {"at": now})
+    account = account_hash()
     token = oauth_token(now)
     if not token:
         return 0
@@ -782,9 +788,9 @@ def poll_usage(now, fetch=None):
     except (OSError, ValueError) as e:
         log("usage poll failed: %s" % e)
         return 0
-    if not fresh:
+    if not fresh or account != account_hash():
         return 0
-    snap = merge_snapshot(load_json(LIMITS_PATH, {}), fresh, now, load_config().get("pc_name"), account_hash())
+    snap = merge_snapshot(load_json(LIMITS_PATH, {}), fresh, now, load_config().get("pc_name"), account)
     save_json(LIMITS_PATH, snap)
     return len(fresh)
 
@@ -841,18 +847,37 @@ def send_queued_limits(cfg):
     return sent
 
 
+def push_limit_checks(cfg):
+    """No history or offline queue entry. Until a successful post the latest check remains in limits.json."""
+    account = account_hash()
+    snap = limits_for(load_json(LIMITS_PATH, {}), account)
+    checks = limit_checks(snap, time.time())
+    if not checks or snap.get("pc") != cfg.get("pc_name"):
+        return 0
+    post(cfg, {"pc": cfg.get("pc_name"), "client_version": CLIENT_VERSION, "account": account, "limit_checks": checks})
+    current = load_json(LIMITS_PATH, {})
+    if current.get("account") == account and current.get("uploaded_sig") == snap.get("uploaded_sig"):
+        current["checks_pushed_at"] = max(current.get("checks_pushed_at") or 0, *(c["captured_at"] for c in checks))
+        save_json(LIMITS_PATH, current)
+    return len(checks)
+
+
 def push_limits(cfg):
     queued = send_queued_limits(cfg)  # oldest first; still offline: raises before the current reading is lost, see run_live
     rows, signature = _new_limit_rows()
     if not rows:
-        return queued
+        return queued + push_limit_checks(cfg)
     try:
-        post(cfg, dict(base_payload(cfg, load_rules().version), limits=rows))
+        payload = dict(base_payload(cfg, load_rules().version), limits=rows)
+        post(cfg, payload)
     except RuntimeError:
         queue_limits(cfg, rows)
         raise
     snap = load_json(LIMITS_PATH, {})
+    if snap.get("account") != payload.get("account"):  # switched during the request
+        return queued + len(rows)
     snap["uploaded_sig"] = signature
+    snap["uploaded_pct"] = {r["window"]: r["used_pct"] for r in rows}
     snap["limits_pushed_at"] = time.time()
     save_json(LIMITS_PATH, snap)
     return queued + len(rows)

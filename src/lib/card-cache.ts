@@ -11,7 +11,7 @@ import { clearTtlCaches, ttlCache } from "./ttl-cache";
 
 export const MAX_BODY_CHARS = 2_000_000;
 export const STALE_MAX_MS = 48 * 3_600_000;
-const FRESH_MS: Record<string, number> = { dashboard: 30_000, "limit-windows": 30_000 };
+const FRESH_MS: Record<string, number> = { dashboard: 30_000, "limit-windows": 30_000, "machine-tools": 30_000 };
 const FRESH_DEFAULT_MS = 15 * 60_000;
 const CLAIM_MIN = 5;
 const API_TTL_MS = 30_000;
@@ -104,7 +104,7 @@ export function isFresh(route: string, input: string, computedMs: number, now: n
 }
 
 /** Raise it when what a card returns changes, or its meaning: answers stored by the version before are then not served after an update. */
-export const CARD_FORMAT = 4;
+export const CARD_FORMAT = 5;
 export const cardKey = (route: string, person: string, input: string) => createHash("sha256").update(`${CARD_FORMAT}|${route}|${person}|${input}`).digest("hex");
 
 export type Card = { body: string; stale: boolean };

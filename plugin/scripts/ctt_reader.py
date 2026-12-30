@@ -78,7 +78,7 @@ class Reader(object):
         return {}
 
     def account_news(self, known, account, now):
-        """None, or (limit readings, tokens per day, what to remember) that the tool itself knows beyond its logs."""
+        """None, or (limit readings, tokens per day, what to remember, rechecked readings) that the tool itself knows beyond its logs."""
         return None
 
     # the same for all

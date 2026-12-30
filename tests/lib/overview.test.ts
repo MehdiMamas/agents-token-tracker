@@ -137,6 +137,10 @@ it("shows a phone-readable age after five minutes and dates past readings", () =
   expect(reportedAt(w, now + 299_999, "UTC")).toBeNull();
   expect(reportedAt(w, now + 300_000, "UTC")).toBe("5 min ago");
   expect(reportedAt(w, now + 7_200_000, "UTC")).toBe("2 h ago");
+  const checked = { ...w, checkedAt: "2026-11-16T11:00:00Z" };
+  expect(reportedAt(checked, now + 7_320_000, "UTC")).toBe("2 min ago");
+  expect(reportedAt(checked, now + 14_400_000, "UTC")).toBe("2 h ago");
+  expect(reportedAt({ ...checked, status: "ended" }, now, "UTC")).toBe("Nov 16 09:00");
   expect(reportedAt({ ...w, status: "ended" }, now, "UTC")).toBe("Nov 16 09:00");
   expect(reportedAt({ ...w, capturedAt: null }, now, "UTC")).toBeNull();
   expect(reportedAt({ ...w, pct: null }, now, "UTC")).toBeNull();

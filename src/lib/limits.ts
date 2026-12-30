@@ -1,7 +1,7 @@
 // Limit resets and the bank of claimable resets: the write side (the read side of limit windows lives next to it).
 import { withTx, query } from "./db";
 import {
-  RESET_MERGE_MS, WINDOWS, codexWeeks, windowInfo, bankAfter, buildAccountWindow, buildPastWindow, finishWindow, foldReset, freshestSnapshot, groupWindowInstances, walkConfirmedDrops, walkResets, windowBounds,
+  RESET_MERGE_MS, WINDOWS, codexWeeks, windowInfo, bankAfter, buildAccountWindow, buildPastWindow, finishWindow, foldReset, groupWindowInstances, walkConfirmedDrops, walkResets, windowBounds,
   type AccountWindow, type LimitWindowName, type ResetEvent, type ResetSource, type Snapshot, type SpendRow, type WalkedReset,
 } from "./limit-math";
 import { UNKNOWN_ACCOUNT } from "./accounts-shared";
@@ -208,7 +208,8 @@ export async function setBank(account: string, available: number, by: string): P
 // ---- read side: limit windows per account, the resets list and the bank
 const DAY_MS = 86_400_000;
 const SNAP = `account, person, pc, window_name, used_pct::float8 used_pct, ${iso("resets_at")} resets_at, ${iso("captured_at")} captured_at`;
-type Snap = Snapshot;
+const WITH_CHECK = `${SNAP}, ${iso("checked_at")} checked_at`;
+type Snap = Snapshot & { checked_at?: string | null };
 
 /** Start of the weekly window: resets_at - 7 days, clipped by an early reset after it, never past resets_at. */
 export async function weeklyStart(account: string, resetsAt: string, atIso: string): Promise<string> {
@@ -219,13 +220,13 @@ export async function weeklyStart(account: string, resetsAt: string, atIso: stri
 }
 
 /** The weekly reading to trust: drops a stale PC, prefers readings taken since the latest reset, then the newest. */
-export async function freshWeekly(account: string, now: Date): Promise<Snap | null> {
+export async function freshWeekly(account: string, now: Date, withChecks = false): Promise<Snap | null> {
   const [r] = await query<Snap>(
     `with w as (select * from limit_snapshots where account = $1 and window_name = 'seven_day'
                   and resets_at > $2::timestamptz - interval '8 days' and resets_at <= captured_at + interval '8 days'),
           m as (select max(resets_at) mx from w), l as (select max(at) at from limit_resets where account = $1 and not dismissed and at <= $2::timestamptz)
-     select ${SNAP} from w, m, l where w.resets_at >= m.mx - interval '1 hour'
-     order by (l.at is null or w.captured_at >= l.at) desc, w.captured_at desc limit 1`, [account, now.toISOString()]);
+     select ${withChecks ? WITH_CHECK : SNAP} from w, m, l where w.resets_at >= m.mx - interval '1 hour'
+     order by (l.at is null or w.captured_at >= l.at) desc, ${withChecks ? "greatest(w.captured_at, w.checked_at) desc," : ""} w.captured_at desc limit 1`, [account, now.toISOString()]);
   return r ?? null;
 }
 
@@ -248,18 +249,21 @@ export async function limitsData(account: string, now: Date, v: Viewer | null = 
   const seen = !isClaudeAccount(account) ? (await query<{ name: string }>("select distinct window_name as name from limit_snapshots where account = $1", [account])).map((r) => windowInfo(r.name)).sort((a, b) => a.seconds - b.seconds) : [];
   for (const w of seen.length ? seen : Object.values(WINDOWS)) {
     let snap: Snap | null;
-    if (w.name === "seven_day") snap = await freshWeekly(account, now);
+    if (w.name === "seven_day") snap = await freshWeekly(account, now, true);
     else {
       const rows = await query<Snap>(
-        `select ${SNAP} from limit_snapshots where account = $1 and window_name = $2 and resets_at > $3::timestamptz - interval '8 days'
-         order by captured_at desc limit 20`, [account, w.name, now.toISOString()]);
-      snap = freshestSnapshot(rows, w.name);
+        `select ${WITH_CHECK} from limit_snapshots where account = $1 and window_name = $2 and resets_at > $3::timestamptz - interval '8 days'
+         order by greatest(captured_at, checked_at) desc, captured_at desc limit 1`, [account, w.name, now.toISOString()]);
+      snap = rows[0] ?? null;
     }
     const start = snap ? (w.name === "seven_day" ? await weeklyStart(account, snap.resets_at, snap.captured_at) : undefined) : undefined;
     const live = snap !== null && Date.parse(snap.resets_at) > now.getTime();
     const startIso = start ?? (snap ? new Date(Date.parse(snap.resets_at) - w.seconds * 1000).toISOString() : "");
     const rows = live && snap ? await spendRows(account, startIso, snap.captured_at, v) : [];
-    out.push(buildAccountWindow(w.name, snap ? maskSnap(v, snap) : null, rows, now, start));
+    // The last check is for display only. Spend and history still end at the actual sample.
+    const window = buildAccountWindow(w.name, snap ? maskSnap(v, snap) : null, rows, now, start);
+    if (live && snap?.checked_at) window.checkedAt = snap.checked_at;
+    out.push(window);
   }
   return out;
 }

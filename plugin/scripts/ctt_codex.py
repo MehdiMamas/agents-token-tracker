@@ -13,6 +13,7 @@ import glob
 import hashlib
 import io
 import json
+import math
 import os
 import queue
 import re
@@ -36,7 +37,8 @@ except ImportError:
 
 READER = 2  # raise it to have every log read and sent again
 ASK_EVERY = 300  # seconds between two questions to Codex
-RESEND_AFTER = 1800  # an unchanged reading goes again after this, so the page can say how fresh it is
+CHECK_EVERY = 300  # repeat checks more often than history samples
+RESEND_AFTER = 1800  # preserve the existing nonzero history samples, including on older dashboards
 SAME_WINDOW_S = ctt_reader.SAME_WINDOW_S
 _AUTH_CLAIM = "https://api.openai.com/auth"
 _SHELLS = {"shell", "shell_command", "exec_command", "local_shell"}
@@ -168,7 +170,7 @@ def account_reading(answers, account, now):
     for name in ("primary", "secondary"):
         w = _obj(_obj(r.get("rateLimits")).get(name))
         pct = w.get("usedPercent")
-        if isinstance(pct, (int, float)) and _num(w.get("windowDurationMins")) and _num(w.get("resetsAt")):
+        if type(pct) in (int, float) and math.isfinite(pct) and _num(w.get("windowDurationMins")) and _num(w.get("resetsAt")):
             limits.append({"window_minutes": int(w["windowDurationMins"]), "used_pct": float(pct), "resets_at": int(w["resetsAt"]), "captured_at": int(now)})
     buckets = _obj(answers.get("account/usage/read")).get("dailyUsageBuckets")
     for b in buckets if isinstance(buckets, list) else []:
@@ -181,18 +183,22 @@ def account_reading(answers, account, now):
 def news(sent, limits, days):
     """What the server does not have yet, and the memory to keep once it does. An unused window has no fixed reset (it slides with
     the clock), so a reading of 0% goes only after use or once the last one has run out."""
-    seen, fresh = dict(sent.get("limits") or {}), []
+    seen, fresh, checks = dict(sent.get("limits") or {}), [], []
     for l in limits:
         key, old = str(l["window_minutes"]), seen.get(str(l["window_minutes"]))
         if old:
             over = old["resets_at"] <= l["captured_at"]
             same = old["used_pct"] == l["used_pct"] and abs(old["resets_at"] - l["resets_at"]) <= SAME_WINDOW_S
             if not over and ((l["used_pct"] == 0 and old["used_pct"] == 0) or (same and l["captured_at"] - old["captured_at"] < RESEND_AFTER)):
+                # Identify the stored window by its original reset, even when an unused reset slides.
+                if l["captured_at"] - old["captured_at"] >= CHECK_EVERY:
+                    checks.append({"window_minutes": l["window_minutes"], "used_pct": old["used_pct"],
+                                   "resets_at": old["resets_at"], "captured_at": l["captured_at"]})
                 continue
         fresh.append(l)
         seen[key] = l
     had = sent.get("days") or {}
-    return fresh, [{"day": d, "tokens": n} for d, n in sorted(days.items()) if had.get(d) != n], {"limits": seen, "days": dict(had, **days)}
+    return fresh, [{"day": d, "tokens": n} for d, n in sorted(days.items()) if had.get(d) != n], {"limits": seen, "days": dict(had, **days)}, checks
 
 
 def _open(path):

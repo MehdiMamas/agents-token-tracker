@@ -46,6 +46,7 @@ export function wireWindow(w: AccountWindow) {
   }
   return {
     name: w.name, label, short, pct: w.pct, start: w.start, resetsAt: noMs(w.resetsAt), capturedAt: w.capturedAt, fromPc: w.fromPc, fromPerson: w.fromPerson,
+    ...(w.checkedAt ? { checkedAt: w.checkedAt } : {}),
     elapsed: w.elapsed, atResetPct: w.atResetPct, runsOutAt: w.runsOutAt, ciPct: w.ciPct, ciCost: w.ciCost, alert: w.alert, totalCost: w.totalCost, people: ps, status: w.status,
   };
 }

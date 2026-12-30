@@ -143,6 +143,16 @@ class StatusLineUnitTest(unittest.TestCase):
         self.assertEqual(snap["windows"]["five_hour"], {"used_pct": 3, "resets_at": 19000, "captured_at": 1000})
         self.assertEqual(snap["captured_at"], 1000)
 
+    def test_first_check_after_upgrade_preserves_the_previous_unrounded_value(self):
+        old = {"account": "a", "limits_pushed_at": 5,
+               "windows": {"seven_day": {"used_pct": 9.31, "resets_at": 5000, "captured_at": 1}}}
+        old["uploaded_sig"] = statusline.windows_sig(old["windows"])
+        fresh = {"seven_day": {"used_pct": 9.33, "resets_at": 5000}}
+        snap = statusline.merge_snapshot(old, fresh, 1000, "PC", "a")
+        self.assertEqual(statusline.limit_checks(snap, 1000),
+                         [{"window": "seven_day", "used_pct": 9.31, "resets_at": 5000, "captured_at": 1000}])
+        self.assertNotIn("uploaded_pct", statusline.merge_snapshot(snap, fresh, 2000, "PC", "b"))
+
     def test_merge_drops_another_accounts_windows(self):
         old = {"account": "a", "uploaded_sig": "s", "limits_pushed_at": 5,
                "windows": {"seven_day": {"used_pct": 10, "resets_at": 5000, "captured_at": 1}}}
@@ -233,6 +243,12 @@ class StatusLineUnitTest(unittest.TestCase):
             snap["uploaded_sig"] = statusline.windows_sig(snap["windows"])
             self.assertFalse(statusline.maybe_upload(snap, {}, 2000, calls.append), "nothing new to send")
             self.assertEqual(calls, [["live", "--quiet", "--session", "t.jsonl"], ["live", "--quiet"]])
+            snap.update(account="demo", limits_pushed_at=2000)
+            snap["windows"]["five_hour"]["captured_at"] = 2250
+            self.assertFalse(statusline.maybe_upload(snap, {}, 2250, calls.append))
+            self.assertTrue(statusline.maybe_upload(snap, {}, 2300, calls.append))
+            snap["checks_pushed_at"] = 2250
+            self.assertFalse(statusline.maybe_upload(snap, {}, 3000, calls.append))
         finally:
             statusline.CONFIG_PATH, statusline.LIMITS_PATH, statusline.LIVE_PATH = orig
             shutil.rmtree(d, ignore_errors=True)
