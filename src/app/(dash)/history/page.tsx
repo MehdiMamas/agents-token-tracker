@@ -1,8 +1,8 @@
 "use client";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useDash } from "@/components/dashboard/state";
 import { WeekLabel } from "@/components/dashboard/week-label";
 import { sectionLink, SessionRows } from "@/components/usage/links";
@@ -11,7 +11,7 @@ import { hourLabel } from "@/lib/buckets";
 import type { DashboardRequest } from "@/lib/dashboard-types";
 import { MAX_VALUE_LENGTH } from "@/lib/filters";
 import { int } from "@/lib/format";
-import { SESSION_PAGE_SIZE, type SessionPage } from "@/lib/session-list";
+import { historyTotals, SESSION_PAGE_SIZE, type SessionPage } from "@/lib/session-list";
 import { useReport } from "@/lib/use-report";
 import h from "@/components/usage/history.module.css";
 import s from "@/components/usage/usage.module.css";
@@ -40,7 +40,7 @@ export default function History() {
 }
 
 function Results({ scope }: { scope: Scope }) {
-  const { account, tz, lastAt } = useDash();
+  const { account, tz, lastAt, owner } = useDash();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const { bucket } = scope;
@@ -60,6 +60,9 @@ function Results({ scope }: { scope: Scope }) {
             <button aria-label="Next page" disabled={offset + data.rows.length >= data.total} onClick={() => setPage(page + 1)}><ChevronRight size={16} /></button>
           </nav>
         )}
+        {owner && data && data.total > 0 && !failed && (
+          <ExportCsv key={body} body={body} totals={historyTotals(data)} refresh={retry} />
+        )}
       </div>
       <div className={h.stats}>
         <small role="status">
@@ -77,6 +80,52 @@ function Results({ scope }: { scope: Scope }) {
       </div>
       {data && <SessionRows rows={data.rows} />}
     </section>
+  );
+}
+
+function ExportCsv({ body, totals, refresh }: { body: string; totals: string; refresh: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), [totals]);
+
+  async function download() {
+    const ac = pending.current = new AbortController();
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/session-export", {
+        method: "POST", headers: { "Content-Type": "application/json", "X-CTT-Action": "session-export" },
+        body, signal: ac.signal,
+      });
+      if (!r.ok || !r.headers.get("content-type")?.startsWith("text/csv")) throw new Error();
+      if (ac.signal.aborted) return;
+      if (r.headers.get("x-history-totals") !== totals) {
+        setError("History changed. Check the new totals and export again.");
+        refresh();
+        return;
+      }
+      const file = await r.blob();
+      if (ac.signal.aborted) return;
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "sessions.csv";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+    } catch {
+      if (!ac.signal.aborted) setError("Could not export history. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <>
+      <button type="button" className={h.export} onClick={download} disabled={busy}>
+        <Download size={16} aria-hidden /> {busy ? "Preparing…" : "Export CSV"}
+      </button>
+      {error && <small role="alert" className="basis-full">{error}</small>}
+    </>
   );
 }
 

@@ -7,6 +7,7 @@ import { AccountsGate } from "@/components/dashboard/states";
 import { accountList, Header } from "@/components/shell/header";
 import { UsageOnly } from "@/components/shell/tab-nav";
 import { ACCOUNT_COOKIE, normalizeAccountSpec } from "@/lib/accounts-shared";
+import { isOwner } from "@/lib/auth";
 import { isLocal } from "@/lib/local";
 import { pagePerson } from "@/lib/page-person";
 
@@ -19,7 +20,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   const accounts = await accountList(person);
   return (
     <Suspense>
-      <DashboardProvider viewer={JSON.stringify([person.id, person.role, person.scope, !!person.viewOnly])} viewOnly={person.viewOnly} remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
+      <DashboardProvider viewer={JSON.stringify([person.id, person.role, person.scope, !!person.viewOnly])} owner={isOwner(person)} viewOnly={person.viewOnly} remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
         <Header person={person} accounts={accounts ?? []} />
         <main className="frame dashboard pb-[max(2rem,env(safe-area-inset-bottom))]">
           <AccountsGate accounts={accounts}>{children}</AccountsGate>

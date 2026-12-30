@@ -36,6 +36,7 @@ export const VIEW_RULES: Record<string, Record<string, boolean>> = {
   "pulse": { GET: false },
   "quality": { GET: true },
   "recompute": { POST: false },
+  "session-export": { POST: false },
   "session-search": { POST: true },
   "session/[id]": { GET: true },
   "session/[id]/chat": { GET: false },
