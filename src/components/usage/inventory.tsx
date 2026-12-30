@@ -3,10 +3,9 @@ import { ArrowRight, ChartColumn, Database, Monitor } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { useDash } from "@/components/dashboard/state";
-import type { DashboardResponse } from "@/lib/dashboard-types";
 import type { MachineTool } from "@/lib/machine-tools";
 import { toolById, TOOLS } from "@/lib/tools";
-import { useCard } from "@/lib/use-card";
+import { useReport } from "@/lib/use-report";
 import { sectionLink } from "./links";
 import { ToolMark } from "./summary";
 import i from "./inventory.module.css";
@@ -22,7 +21,7 @@ const minuteClock = (notify: () => void) => {
 export function Inventory({ page }: { page: Page }) {
   const { data, tz, error, refetch } = useDash();
   if (!data) return error ? <Failed retry={refetch} /> : <Loading />;
-  return <Reports key={data.generatedAt} d={data} page={page} tz={tz} />;
+  return <Reports page={page} tz={tz} />;
 }
 
 function Loading() {
@@ -37,17 +36,25 @@ function Failed({ retry }: { retry: () => void }) {
   );
 }
 
-function Reports({ d, page, tz }: { d: DashboardResponse; page: Page; tz: string }) {
-  const { account, viewOnly } = useDash();
+function Reports({ page, tz }: { page: Page; tz: string }) {
+  const { account, viewOnly, lastAt } = useDash();
   // Same viewer-scoped inventory for both pages. No usage totals are combined here.
-  const report = useCard<MachineTool[]>("machine-tools", d, null, tz, false);
+  const { data, failed, retry } = useReport<MachineTool[]>("/api/machine-tools", lastAt);
   const now = useSyncExternalStore(minuteClock, () => Math.floor(Date.now() / 60_000) * 60_000, () => 0);
-  if (report.failed) return <Failed retry={report.reload} />;
-  if (!report.data) return <Loading />;
-  const rows = report.data.filter((r) => toolById(r.tool));
-  if (!rows.length) return <p className={s.card + " " + s.pad}>No usage or limit readings yet.</p>;
-  return page === "devices" ? <DeviceList rows={rows} tz={tz} account={account} viewOnly={viewOnly} /> :
-    <ToolStatus rows={rows} tz={tz} now={now} />;
+  if (!data) return failed ? <Failed retry={retry} /> : <Loading />;
+  const rows = data.filter((r) => toolById(r.tool));
+  if (!rows.length) return failed ? <Failed retry={retry} /> : <p className={s.card + " " + s.pad}>No usage or limit readings yet.</p>;
+  return (
+    <>
+      {failed && (
+        <p role="status" className={i.note + " mb-4"}>
+          Update failed. Showing last activity. <button type="button" className={s.link} onClick={retry}>Retry</button>
+        </p>
+      )}
+      {page === "devices" ? <DeviceList rows={rows} tz={tz} account={account} viewOnly={viewOnly} /> :
+        <ToolStatus rows={rows} tz={tz} now={now} />}
+    </>
+  );
 }
 
 function Moment({ at, tz, day = false }: { at: string | null; tz: string; day?: boolean }) {

@@ -2,7 +2,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useDash } from "@/components/dashboard/state";
 import { WeekLabel } from "@/components/dashboard/week-label";
 import { sectionLink, SessionRows } from "@/components/usage/links";
@@ -11,7 +11,8 @@ import { hourLabel } from "@/lib/buckets";
 import type { DashboardRequest } from "@/lib/dashboard-types";
 import { MAX_VALUE_LENGTH } from "@/lib/filters";
 import { int } from "@/lib/format";
-import { failedSearch, SESSION_PAGE_SIZE, type SearchAnswer, type SessionPage } from "@/lib/session-list";
+import { SESSION_PAGE_SIZE, type SessionPage } from "@/lib/session-list";
+import { useReport } from "@/lib/use-report";
 import h from "@/components/usage/history.module.css";
 import s from "@/components/usage/usage.module.css";
 
@@ -42,32 +43,9 @@ function Results({ scope }: { scope: Scope }) {
   const { account, tz, lastAt } = useDash();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
-  const [retry, setRetry] = useState(0);
-  const [answer, setAnswer] = useState<SearchAnswer>();
   const { bucket } = scope;
   const body = JSON.stringify({ ...scope, query: query.trim(), page });
-  const current = answer?.body === body ? answer : undefined;
-  const data = current?.result;
-  // Keep private search terms out of URLs and discard replies for an earlier filter or page.
-  useEffect(() => {
-    const ac = new AbortController();
-    const timer = setTimeout(async () => {
-      try {
-        const r = await fetch("/api/session-search", {
-          method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ac.signal,
-        });
-        if (!r.ok) {
-          if (!ac.signal.aborted) setAnswer((prev) => failedSearch(prev, body, r.status));
-          return;
-        }
-        const result: SessionPage = await r.json();
-        if (!ac.signal.aborted) setAnswer({ body, result });
-      } catch {
-        if (!ac.signal.aborted) setAnswer((prev) => failedSearch(prev, body));
-      }
-    }, query && !page ? 240 : 0);
-    return () => { clearTimeout(timer); ac.abort(); };
-  }, [body, query, page, retry, lastAt]);
+  const { data, failed, retry } = useReport<SessionPage>("/api/session-search", lastAt, body, query && !page ? 240 : 0);
 
   const offset = page * SESSION_PAGE_SIZE;
   return (
@@ -86,10 +64,10 @@ function Results({ scope }: { scope: Scope }) {
       <div className={h.stats}>
         <small role="status">
           {data && <Matches data={data} />}
-          {current?.failed ? (
+          {failed ? (
             <>
               {data ? " · Update failed. Showing last results." : "Could not load history."}{" "}
-              <button className={s.link} onClick={() => setRetry(retry + 1)}>Retry</button>
+              <button className={s.link} onClick={retry}>Retry</button>
             </>
           ) : !data && "Searching this range…"}
         </small>
