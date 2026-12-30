@@ -45,7 +45,8 @@ export const SCHEMA: string[] = [
   `create index if not exists messages_no_account on messages (pc) where account is null`,
   `create index if not exists messages_person_account on messages (person, account)`,
   `create index if not exists messages_project on messages (project) where project is not null`, // select distinct project (junk project names) reads the index only
-  `create index if not exists messages_codex_id on messages (message_id) where message_id like 'codex:%'`, // an answer is stored once, whichever device sends it
+  `create index if not exists messages_id on messages (message_id)`, // an answer is stored once, whichever device sends it
+  `drop index if exists messages_codex_id`, // the same for one tool, until 1.25.2
   `create index if not exists messages_agent_kind_null on messages (pc) where agent_kind is null`,
 
   // 2 sessions

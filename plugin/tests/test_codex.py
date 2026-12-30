@@ -176,18 +176,30 @@ class CodexTest(Base):
         self.push()
         self.assertEqual([w["used_pct"] for w in self.rows("limits") if w["window_minutes"] == 300], [50.0, 51.0])
 
+    def test_archive_replay_counts_a_response_once_and_omits_chat(self):
+        old = os.path.join(self.home, "archived_sessions")
+        os.makedirs(old)
+        raw = (meta() + prompt("PRIVATE_ARCHIVE_TEXT") + usage("r1") + usage("r1")).encode()
+        with open(os.path.join(old, "rollout-old.jsonl"), "wb") as f:
+            f.write(raw)
+        self.assertEqual(self.push(), 1)
+        self.assertEqual(self.push(), 0)
+        self.assertEqual([row["message_id"] for row in self.rows()], ["codex:r1"])
+        self.assertNotIn("PRIVATE_ARCHIVE_TEXT", json.dumps(self.posts))
+
     def test_archived_and_compressed_logs_are_read_or_left_for_later(self):
         old = os.path.join(self.home, "archived_sessions")
         os.makedirs(old)
         with open(os.path.join(old, "rollout-old.jsonl"), "w") as f:
             f.write(usage("rold"))
         with open(os.path.join(self.logs, "rollout-z.jsonl.zst"), "wb") as f:
-            f.write(ctt_codex._zstd.compress(usage("rz").encode()) if ctt_codex._zstd else b"x")
+            f.write(ctt_codex._zstd.compress((usage("rz") * 2).encode()) if ctt_codex._zstd else b"x")
         with mock.patch.object(ctt_codex, "_zstd", None):
             self.assertEqual(self.push(), 1)
             self.assertEqual(tracker.load_json(tracker.CODEX_PATH, {})["waiting"], 1)
         if ctt_codex._zstd:
             self.assertEqual(self.push(), 1)
+            self.assertEqual(self.push(), 0)
 
     def test_the_sign_in_gives_name_and_plan_to_its_own_account_only(self):
         claims = {"email": "a@example.com", "name": "A B", "https://api.openai.com/auth": {"chatgpt_plan_type": "plus"}}

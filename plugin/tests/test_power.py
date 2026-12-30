@@ -344,7 +344,7 @@ class Guard(unittest.TestCase):
         err = urllib.error.HTTPError("http://x", 403, "Forbidden", {}, io.BytesIO(b'{"error":"pc a belongs to another person"}'))
         cfg = {"endpoint": "http://x", "key": "k", "pc_name": "a"}
         logged = []
-        with m.patch.object(tracker.urllib.request, "urlopen", side_effect=err), m.patch.object(tracker, "load_config", return_value=cfg), \
+        with m.patch.object(tracker, "open_url", side_effect=err), m.patch.object(tracker, "load_config", return_value=cfg), \
                 m.patch.object(tracker, "log", logged.append), m.patch.object(tracker, "is_paused", lambda: False):
             send = tracker.power_sender(cfg)
             b = {}

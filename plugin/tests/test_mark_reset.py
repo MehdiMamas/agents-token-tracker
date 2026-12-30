@@ -44,7 +44,7 @@ def run(argv, acct=ACCT, resp=None):
     out, err = io.StringIO(), io.StringIO()
     with mock.patch.object(tracker, "load_config", return_value=dict(CFG)), \
             mock.patch.object(tracker, "read_account", return_value=acct), \
-            mock.patch.object(tracker.urllib.request, "urlopen", fake_open), \
+            mock.patch.object(tracker, "open_url", fake_open), \
             redirect_stdout(out), redirect_stderr(err):
         code = tracker.main(argv)
     return code, seen, out.getvalue(), err.getvalue()
@@ -100,7 +100,7 @@ class MarkResetTest(unittest.TestCase):
         err = io.StringIO()
         with mock.patch.object(tracker, "load_config", return_value=dict(CFG)), \
                 mock.patch.object(tracker, "read_account", return_value=ACCT), \
-                mock.patch.object(tracker.urllib.request, "urlopen", boom), \
+                mock.patch.object(tracker, "open_url", boom), \
                 redirect_stderr(err), redirect_stdout(io.StringIO()):
             code = tracker.main(["bank", "1"])
         self.assertEqual(code, 1)

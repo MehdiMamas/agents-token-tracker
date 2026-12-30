@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -291,6 +292,11 @@ class BehindAProxy(unittest.TestCase):
         class Dashboard(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
                 self.rfile.read(int(self.headers.get("content-length") or 0))
+                if self.path == "/redirect":
+                    self.send_response(302)
+                    self.send_header("Location", "/other")
+                    self.end_headers()
+                    return
                 self.send_response(200)
                 self.end_headers()
                 self.wfile.write(b'{"code": "c"}')
@@ -309,9 +315,51 @@ class BehindAProxy(unittest.TestCase):
                     mock.patch.object(tracker, "UPLOADED_PATH", os.path.join(d, "uploaded.json")), mock.patch.object(tracker.time, "sleep", lambda s: None):
                 self.assertEqual(tracker.http_get(cfg, "/api/x"), b'{"code": "c"}')
                 self.assertEqual(tracker.post(cfg, {}), {"code": "c"})
+                # A local endpoint must stay local, even if it returns a redirect.
+                with self.assertRaises(urllib.error.HTTPError) as error:
+                    install.get_json(cfg["endpoint"] + "/redirect", "k")
+                self.assertEqual(error.exception.code, 302)
+                with self.assertRaisesRegex(RuntimeError, "HTTP 302"):
+                    tracker.post(cfg, {}, "/redirect")
                 self.assertEqual(tracker.limit_reset_call(cfg, "POST", {}), (200, {"code": "c"}))
                 self.assertEqual(tray.fetch_open_code(cfg["endpoint"], "k"), "c")
                 self.assertEqual(install.get_json(cfg["endpoint"] + "/api/whoami", "k"), {"code": "c"})
+
+
+class SentOnElsewhere(unittest.TestCase):
+    """urllib repeats the Authorization header at the address a redirect names, on any host: the key stays with the dashboard."""
+
+    def test_no_request_with_a_key_follows_a_redirect(self):
+        seen = []
+
+        class Web(http.server.BaseHTTPRequestHandler):  # stands in for the web proxy, so that made-up hosts can answer
+            def do_GET(self):
+                self.rfile.read(int(self.headers.get("content-length") or 0))
+                seen.append((self.path.split("/")[2], self.headers.get("Authorization")))
+                self.send_response(302)
+                self.send_header("Location", "http://elsewhere.example/")
+                self.end_headers()
+            do_POST = do_GET
+
+            def log_message(self, *args):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Web)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cfg = {"endpoint": "http://dashboard.example", "key": "k"}
+        calls = (lambda: install.get_json(cfg["endpoint"] + "/api/whoami", "k"), lambda: tracker.http_get(cfg, "/api/x"),
+                 lambda: tray.fetch_open_code(cfg["endpoint"], "k"), lambda: tracker._fetch_usage("k"))
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:%d" % server.server_port, "no_proxy": "", "NO_PROXY": ""}), \
+                mock.patch.object(tracker, "USAGE_URL", cfg["endpoint"] + "/usage"), mock.patch.object(tracker.time, "sleep", lambda s: None):
+            for call in calls:
+                with self.assertRaisesRegex(urllib.error.HTTPError, "302.*elsewhere.example.*not followed"):
+                    call()
+            with self.assertRaisesRegex(RuntimeError, "HTTP 302"):
+                tracker.post(cfg, {})
+            self.assertEqual(tracker.limit_reset_call(cfg, "POST", {})[0], 302)
+        self.assertEqual(set(seen), {("dashboard.example", "Bearer k")})
+
 
 
 if __name__ == "__main__":

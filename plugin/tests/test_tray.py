@@ -217,7 +217,7 @@ class PauseFlagTest(TmpDirTest):
 
             def read(self):
                 return b"{}"
-        with mock.patch.object(tracker.urllib.request, "urlopen", return_value=Resp()):
+        with mock.patch.object(tracker, "open_url", return_value=Resp()):
             tracker.post(tracker.load_config(), {})
         self.assertGreater(tracker.load_json(tracker.UPLOADED_PATH, {})["at"], 0)
 
@@ -452,7 +452,7 @@ class PowerSenderTest(TmpDirTest):
 
             def read(self):
                 return b"{}"
-        with mock.patch.object(tracker.urllib.request, "urlopen", return_value=Resp()) as urlopen:
+        with mock.patch.object(tracker, "open_url", return_value=Resp()) as urlopen:
             send([{"a": 1}])
             tracker.save_json(tracker.CONFIG_PATH, {"endpoint": "https://x.test", "key": "new", "pc_name": "pc1"})
             send([{"a": 1}])
