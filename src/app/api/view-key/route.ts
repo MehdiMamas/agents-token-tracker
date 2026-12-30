@@ -1,4 +1,4 @@
-import { isOwner, requireAdmin, sha256Hex, VIEW_KEY_PREFIX } from "@/lib/auth";
+import { isOwner, personById, requireAdmin, sha256Hex, VIEW_KEY_PREFIX } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { json } from "@/lib/errors";
 import { newKey } from "@/lib/people";
@@ -8,11 +8,13 @@ import { NO_STORE, failed } from "@/lib/route";
 async function manage(req: Request) {
   const who = await requireAdmin(req);
   if ("response" in who) return who.response;
-  if (!isOwner(who.person) || (req.method !== "GET" && req.headers.get("x-ctt-action") !== "view-key")) {
+  if (req.method !== "GET" && req.headers.get("x-ctt-action") !== "view-key") {
     return json({ error: "forbidden" }, 403, NO_STORE);
   }
   const owner = who.person.id;
   try {
+    // A full sign-in may be cached on a different server after the admin loses access.
+    if (!isOwner(await personById(owner))) return json({ error: "forbidden" }, 403, NO_STORE);
     if (req.method === "GET" || req.method === "HEAD") {
       const rows = await query("select 1 from view_keys where owner = $1", [owner], "main");
       return json({ active: rows.length > 0 }, 200, NO_STORE);
