@@ -42,7 +42,7 @@ it("matches a model or secondary project without losing other tokens or includin
   for (const term of ["   ", "Orbit", "book", "%_", "Sonnet 4.6", "claude-sonnet-4-6"]) {
     const page = await loadSessionPage(f, term, 0);
     expect(page).toEqual({ total: 1, tokens: 300, cost: 3, incomplete: false, rows: [{
-      models: ["claude-opus-5-5", "claude-sonnet-4-6"], cost: 3, own: true,
+      models: ["claude-opus-5-5", "claude-sonnet-4-6"], cost: 3, incomplete: false, own: true,
       counts: { input: 200, output: 100, cache_read: 0, cache_write: 0, thinking: 0 },
       pc: "Notebook", person: "demo", project: "Orbit", session_id: "root", otherProjects: 1,
       tokens: 300, started: "2026-11-01T10:00:00.000Z", last_active: "2026-11-01T10:00:00.000Z",

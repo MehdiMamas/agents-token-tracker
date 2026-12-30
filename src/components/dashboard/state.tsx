@@ -30,6 +30,7 @@ type Dash = {
   /** The npm package on the owner's PC, which has no install page. */
   local: boolean;
   viewOnly: boolean;
+  owner: boolean;
 };
 const Ctx = createContext<Dash | null>(null);
 export const useDash = () => {
@@ -44,7 +45,7 @@ const subscribe = (f: () => void) => { listeners.add(f); window.addEventListener
 const raw = () => { try { return localStorage.getItem(KEY) ?? ""; } catch { return ""; } };
 const browserTz = () => normalizeTz(Intl.DateTimeFormat().resolvedOptions().timeZone);
 
-export function DashboardProvider({ viewer, remembered, accounts, local = false, viewOnly = false, children }: { viewer: string; remembered: string | null; accounts: { account: string }[]; local?: boolean; viewOnly?: boolean; children: React.ReactNode }) {
+export function DashboardProvider({ viewer, remembered, accounts, local = false, viewOnly = false, owner = false, children }: { viewer: string; remembered: string | null; accounts: { account: string }[]; local?: boolean; viewOnly?: boolean; owner?: boolean; children: React.ReactNode }) {
   const stored = useSyncExternalStore(subscribe, raw, () => "");
   const [memory, setMemory] = useState<Persisted | null>(null);
   const saved = useMemo<Persisted>(() => {
@@ -133,7 +134,7 @@ export function DashboardProvider({ viewer, remembered, accounts, local = false,
   const weekEnd = reset("seven_day"), fiveEnd = reset("five_hour");
   const value = useMemo<Dash>(() => ({
     range, setRange: (r) => { setZoom(null); saveRange(r); }, back, zoomDay: (day) => { setZoom({ from: range, by: "hour", key }); saveRange({ from: day, to: day }); }, filters, setFilters, metric, setMetric: (m) => patch({ metric: m }),
-    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => zoom?.key === key ? setZoom({ ...zoom, by: b }) : patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, viewOnly, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
-  }), [range, back, zoom, key, filters, setFilters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, viewOnly, hasClaude, patch, saveRange]);
+    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => zoom?.key === key ? setZoom({ ...zoom, by: b }) : patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, viewOnly, owner, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
+  }), [range, back, zoom, key, filters, setFilters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, viewOnly, owner, hasClaude, patch, saveRange]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

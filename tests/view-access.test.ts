@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import { NextRequest } from "next/server";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { POST as dashboard } from "@/app/api/dashboard/route";
+import { POST as exportSessions } from "@/app/api/session-export/route";
 import { POST as search } from "@/app/api/session-search/route";
 import { POST as login } from "@/app/api/login/route";
 import { POST as logout } from "@/app/api/logout/route";
@@ -176,6 +177,59 @@ it("never serves prompts from the warmed owner's dashboard and respects a narrow
   try {
     expect((await (await read(key)).json()).totals.messages).toBe(1);
   } finally { await editPerson("owner", { scope: "all" }); }
+});
+
+it("exports the complete filtered history only for the active owner", async () => {
+  const account = "d".repeat(32), ts = "2026-11-10T15:20:00Z";
+  const body = { account, range: { from: "2026-11-10", to: "2026-11-10" }, tz: "America/New_York",
+    bucket: "2026-11-10T15:00:00Z", filters: { pc: ["Laptop"] }, query: "Atlas", page: 1 };
+  const read = (key: string, action = true) => exportSessions(new Request(address("session-export"), {
+    method: "POST", headers: { ...bearer(key), ...(action ? { "x-ctt-action": "session-export" } : {}) },
+    body: JSON.stringify(body),
+  }));
+  const other = await addPerson("Other admin", "admin", "all");
+  try {
+    for (const key of [member, other.key, await issue()]) expect((await read(key)).status).toBe(403);
+    expect((await read(owner, false)).status).toBe(403);
+    await query(`insert into messages (pc, message_id, person, session_id, account, ts, project, model,
+      input_tokens, cache_read_tokens, cache_write_tokens, output_tokens, thinking_tokens, cost_usd)
+      select 'Laptop', 'row' || i, 'owner', 'root' || i, $1, $2::timestamptz, 'Atlas', 'claude-sonnet-4-6',
+        1, 2, 3, 4, 3, 0.25 from generate_series(1,52) i`, [account, ts]);
+    const base = { account, ts, person: "owner", pc: "Laptop", project: "Atlas", cost: 0, model: "future", input: 7, output: 0 };
+    await msg({ ...base, id: "extra", sid: "root1/child", project: "Secondary" });
+    await msg({ ...base, id: "free", sid: "unpriced" });
+    await msg({ ...base, id: "later", sid: "late", ts: "2026-11-10T16:00:00Z" });
+    await msg({ ...base, id: "another-device", sid: "other", pc: "Desktop" });
+    await msg({ ...base, id: "another-account", sid: "other", account: "e".repeat(32) });
+    await msg({ ...base, id: "other-project", sid: "other", project: "Other" });
+    await session("root1", { pc: "Laptop", person: "owner", prompt: "Synthetic private prompt" });
+    const page = await search(new Request(address("session-search"), {
+      method: "POST", headers: bearer(owner), body: JSON.stringify(body),
+    }));
+    const visible = await page.json();
+    expect(visible).toMatchObject({ total: 53, tokens: 534, cost: 13, incomplete: true });
+    expect(visible.rows).toHaveLength(3);
+    const r = await read(owner);
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toContain("text/csv");
+    expect(r.headers.get("cache-control")).toBe("no-store");
+    expect(r.headers.get("content-disposition")).toContain("attachment");
+    const csv = await r.text();
+    expect(csv).not.toMatch(/Synthetic private prompt|secondary|other-project|owner/i);
+    expect(csv).toContain("2026-11-10T15:20:00.000Z");
+    const [, ...rows] = csv.trimEnd().split("\r\n");
+    expect(rows).toHaveLength(visible.total);
+    expect(rows.reduce((sum, line) => sum + Number(line.split(",")[11]), 0)).toBe(visible.tokens);
+    expect(csv).toContain(",1,2,3,4,10,0.25,estimated");
+    expect(csv).toContain(",8,2,3,4,17,0.25,partial");
+    expect(csv).toContain(",7,0,0,0,7,,unknown");
+    await query("update people set role = 'member' where id = 'owner'");
+    expect((await read(owner)).status).toBe(403);
+  } finally {
+    await query("update people set role = 'admin' where id = 'owner'");
+    await query("delete from people where id = $1", [other.person.id]);
+    resetAuthCaches();
+  }
 });
 
 it("ends view access when the owner regenerates the full key", async () => {

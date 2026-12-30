@@ -8,7 +8,18 @@
   font-weight: 500;
 }
 .stats { padding: 0 23px 15px; }
-.pages { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.export {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-weight: 550;
+}
+.export:enabled:hover { background: var(--muted); }
+.export:disabled { opacity: .65; }
+.pages { margin-left: auto; justify-content: flex-end; font-variant-numeric: tabular-nums; }
 .pages button, .close {
   display: grid;
   place-items: center;
@@ -65,7 +76,10 @@
 @media (max-width: 710px) {
   .stats { padding: 0 16px 15px; }
   .filters input { flex: 1; min-width: 0; font-size: 16px; }
+  .filters:has(.export) .pages { flex-basis: 100%; order: 1; justify-content: space-between; }
   .pages small { display: none; }
+  .filters:has(.export) .pages small { display: block; margin-right: auto; }
+  .export { padding: 8px; font-size: 13px; }
   .dialog[role="dialog"] { padding: 20px; }
   .note { font-size: 13px; }
   .filters input::placeholder { font-size: 13px; }

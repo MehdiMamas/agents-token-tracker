@@ -239,13 +239,13 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
 }
 
 /** Match a root on any of its messages, but count all of its in-scope tokens.
- * Aggregate the full result before paging. Only load models and token parts for this page. */
-export async function loadSessionPage(f: StatsScope, queryText: string, page: number): Promise<SessionPage> {
+ * The export removes pagination in the same query so every row comes from one snapshot. */
+export async function loadSessionPage(f: StatsScope, queryText: string, page: number | "all"): Promise<SessionPage> {
   const a = new Args(), where = await buildWhere(f, a);
   const own = f.viewer?.mode === "own" ? ` and m.person = ${a.add(f.viewer.id)}` : "";
   const project = projectSql(f.viewer ?? null, a.add(await junkProjects()));
   const term = a.add(queryText.trim().toLowerCase());
-  const offset = a.add(page * SESSION_PAGE_SIZE);
+  const paging = page === "all" ? "" : `limit ${SESSION_PAGE_SIZE} offset ${a.add(page * SESSION_PAGE_SIZE)}`;
   const [result] = await query<SessionPage>(
     `with parts as (
        select m.pc, ${ROOT} root, ${project} project, max(m.person) person, min(m.ts) started,
@@ -261,7 +261,7 @@ export async function loadSessionPage(f: StatsScope, queryText: string, page: nu
        from parts group by pc, root
        having ${term} = '' or strpos(lower(pc), ${term}) > 0 or bool_or(strpos(lower(project), ${term}) > 0 or model_hit)
      ), page as (
-       select * from matches order by last desc, root, pc limit ${SESSION_PAGE_SIZE} offset ${offset}
+       select * from matches order by last desc, root, pc ${paging}
      ), details as (
        select m.pc, ${ROOT} root, array_agg(distinct m.model) models, ${SESSION_COUNTS} counts
        from messages m join page p on p.pc = m.pc and p.root = ${ROOT}
@@ -271,7 +271,7 @@ export async function loadSessionPage(f: StatsScope, queryText: string, page: nu
        coalesce(sum(cost), 0)::float8 cost, coalesce(bool_or(incomplete), false) incomplete,
        (select coalesce(jsonb_agg(jsonb_build_object(
          'pc', pc, 'session_id', root, 'person', person, 'project', project, 'otherProjects', others,
-         'tokens', tokens, 'cost', cost, 'models', models, 'counts', counts,
+         'tokens', tokens, 'cost', cost, 'incomplete', incomplete, 'models', models, 'counts', counts,
          'started', ${iso("started")}, 'last_active', ${iso("last")}
        ) order by last desc, root, pc), '[]'::jsonb) from page join details using (pc, root)) rows
      from matches`, a.list);
