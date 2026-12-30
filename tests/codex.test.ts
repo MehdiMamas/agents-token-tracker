@@ -9,7 +9,8 @@ import { loadDashboard } from "../src/lib/dashboard";
 import { clearFilters } from "../src/lib/filters";
 import { ensureSchema, setTestDb } from "../src/lib/db";
 import { loadQuality } from "../src/lib/quality";
-import { loadFound, loadTotals } from "../src/lib/stats";
+import { loadFound, loadSessionPage, loadTotals } from "../src/lib/stats";
+import { sessionCsv } from "../src/lib/session-csv";
 import { GET as getPlan, PUT as putPlan } from "../src/app/api/account-plan/route";
 import { planDefaults } from "../src/lib/account-plan";
 import { GET as getSummary } from "../src/app/api/summary/route";
@@ -135,6 +136,20 @@ describe("codex account totals", () => {
     expect(d.totals.tokens).toBe(1100);
     await claude();
     expect(await dash(CLAUDE)).not.toHaveProperty("accountDays");
+  });
+  it("keeps local tokens, models, sessions, costs and all exported bytes independent of the daily counts", async () => {
+    await post(body());
+    const logged = async () => {
+      const { totals, series, sessions } = await dash(ACC);
+      const page = await loadSessionPage({ ...RANGE, account: ACC }, "", "all");
+      return { totals, series, sessions, csv: sessionCsv(page.rows, CODEX.name) };
+    };
+    const before = await logged();
+    expect(before.csv).toContain("1100");
+    await post(body({ messages: [], sessions: [], account_days: [
+      { day: "2026-12-21", tokens: 2300 }, { day: "2026-12-22", tokens: 900 },
+    ] }));
+    expect(await logged()).toEqual(before);
   });
   it("takes a day when at least half of its past hours are in the range, and today in a running one", async () => {
     await post(body({ account_days: [{ day: "2026-12-21", tokens: 1 }, { day: "2026-12-22", tokens: 2 }] }));

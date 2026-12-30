@@ -2,7 +2,7 @@
 import { Button } from "@/components/ui/button";
 import { ToggleGroup, ToggleItem } from "@/components/ui/toggle-group";
 import { useDash } from "@/components/dashboard/state";
-import { hasFilters, resolveRange } from "@/lib/filters";
+import { resolveRange } from "@/lib/filters";
 import { compact } from "@/lib/format";
 import { boundLabel, rangeZone } from "@/lib/range-pick";
 
@@ -41,19 +41,5 @@ export function WeekLabel() {
         </div>
       ) : null}
     </div>
-  );
-}
-
-const DAY = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
-/** Codex days with use by OpenAI's count and not one token in any log: the chart has no bar there, and this says why. */
-export function DaysWithoutLogs() {
-  const { data, otherTool, tool, filters } = useDash();
-  const none = (data?.accountDays?.days ?? []).filter((d) => d.tokens > 0 && d.logged === 0);
-  if (!otherTool || !none.length || hasFilters(filters)) return null;
-  const names = none.map((d) => DAY.format(new Date(`${d.day}T12:00:00Z`)));
-  return (
-    <p data-testid="days-without-logs" className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-      The chart is empty on {names.length > 8 ? `${names.slice(0, 8).join(", ")} and ${names.length - 8} more days` : names.join(", ")}, but the account was used: {compact(none.reduce((s, d) => s + d.tokens, 0))} tokens by {tool.maker}&apos;s count (UTC days). No log on a computer with the tracker covers them, so their model and cost are unknown.
-    </p>
   );
 }
