@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { inspect } from "../app/backup.mjs";
 import { DATA_DIR, SERVER_DIR, ServerError, call, listen } from "../app/control.mjs";
 import { REGISTRY, latestVersion, newer, noteUpdate, updateState, usualPath } from "../app/update.mjs";
-import { loginEntry, pauseService, removeService, startService } from "./service.mjs";
+import { lastStart, loginEntry, pauseService, removeService, startService } from "./service.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { name: NAME, version } = JSON.parse(readFileSync(join(PKG, "package.json"), "utf8"));
@@ -706,9 +706,9 @@ const commands = {
   setup: () => setup(), "auto-update": autoUpdate, open: () => open(), status, share, join: join_, uninstall, summary: summaryCommand, backup: backupCommand, restore: restoreCommand,
   stop: async () => {
     settingsOrStop();
+    const since = lastStart();
     let ran = await stopServer();
-    pauseService();
-    ran = (await stopServer()) || ran; // one that came up in between
+    if (pauseService(since)) ran = (await stopServer()) || ran; // one that came up in between
     console.log(ran ? "Stopped until you start it or log in again." : "It was not running.");
   },
   start: async () => { const s = settingsOrStop(); await startServer(findPython()); console.log(`Running at ${url(s)}`); },

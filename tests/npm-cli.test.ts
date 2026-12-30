@@ -446,6 +446,15 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
       expect(await h.ping(), `stopped after ${ms} ms`).toBeNull();
     }
     expect((await h.cli(["start"])).code).toBe(0);
+
+    const { pid } = (await h.ping())!, runner = join(h.server, "run.pyw"); // a restore starts it anew while stop still waits for its end
+    process.kill(pid, "SIGSTOP");
+    const stopping = h.cli(["stop"]);
+    await soon(2000);
+    writeFileSync(runner, readFileSync(runner));
+    process.kill(pid, "SIGCONT");
+    expect((await stopping).code).toBe(0);
+    expect(readFileSync(runner, "utf8")).not.toContain("# stopped\n");
   });
 
   it("a database that no server can open: setup keeps it and says what to do, restore puts a backup into a new one", async () => {

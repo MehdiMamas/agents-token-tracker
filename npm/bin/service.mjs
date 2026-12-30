@@ -1,6 +1,6 @@
 // Runs the server in the background and at login, per OS, for this user only (no admin rights).
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { SERVER_DIR } from "../app/control.mjs";
@@ -90,10 +90,16 @@ export function startService(python) {
 
 /** In place of a stop request, for a server that runner has begun to start but that does not answer yet. */
 const PAUSED = "# stopped\n";
-/** Until the next login: nothing starts the server again, also when it was still starting, or between two tries. */
-export function pauseService() {
-  if (process.platform === "darwin") launchctl("bootout", `${domain()}/${LABEL}`);
-  else if (existsSync(runner)) writeFileSync(runner, runnerText() + PAUSED);
+/** Which start is the last one: each writes its own runner. */
+export const lastStart = () => statSync(runner, { bigint: true, throwIfNoEntry: false })?.mtimeNs;
+/** Until the next login: nothing starts the server again, also when it was still starting, or between two tries. With `since`, a start
+ *  that another command made after that one goes on: it came later. True when a server may still come up, and has to be asked again. */
+export function pauseService(since) {
+  if (process.platform === "darwin") { launchctl("bootout", `${domain()}/${LABEL}`); return false; }
+  const last = lastStart();
+  if (last === undefined || (since !== undefined && last !== since)) return false;
+  writeFileSync(runner, runnerText() + PAUSED);
+  return true;
 }
 
 /** Only the login entry and launchd's job; the server itself is asked to stop first (control.mjs). */
