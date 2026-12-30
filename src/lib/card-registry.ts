@@ -12,6 +12,7 @@ import { loadDashboard } from "./dashboard";
 import { normalizeRequest } from "./filters";
 import { loadBaselines, kindSpend } from "./kind-spend";
 import { limitWindows, recentResets } from "./limits";
+import { loadMachineTools } from "./machine-tools";
 import { loadMechanicalSpend, parseRange, type Range } from "./mechanical";
 import { loadPower } from "./power";
 import { pulseVersion } from "./pulse";
@@ -106,6 +107,9 @@ export const registry: Record<string, Compute> = {
   async tasks(person, sp, _i, now) {
     const { scope, account } = await accountScope(person, sp.get("account"));
     return loadTasks(rangeOf(sp, now), account, scope, filtersOf(sp));
+  },
+  async "machine-tools"(person) {
+    return loadMachineTools(await viewerOf(person));
   },
   async power(person, sp) {
     return loadPower(await viewerOf(person), person.id, sp.get("tz") ?? "UTC");
