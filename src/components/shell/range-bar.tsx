@@ -7,7 +7,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from "@/components/ui/dropdo
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ToggleGroup, ToggleItem } from "@/components/ui/toggle-group";
 import type { Metric, PctWindow, RangePreset, RangeState } from "@/lib/dashboard-types";
-import { periodName, shiftRange } from "@/lib/filters";
+import { MAX_WEEK_SHIFT, periodName, shiftRange } from "@/lib/filters";
 import { type PlanSource, showPctWindow } from "@/lib/limit-math";
 import { boundLabel, rangeZone } from "@/lib/range-pick";
 import { RangePicker } from "./range-picker";
@@ -16,7 +16,7 @@ const PRESETS: { id: RangePreset; label: string }[] = [
   { id: "1", label: "Today" }, { id: "7", label: "7 days" }, { id: "30", label: "30 days" }, { id: "90", label: "90 days" },
   { id: "365", label: "1 year" }, { id: "5h", label: "5-hour window" }, { id: "week", label: "Week window" },
 ];
-const PHONE = new Set<RangePreset>(["1", "7", "30"]);
+const PHONE = new Set<RangePreset>(["1", "7", "week"]);
 const WIDE = "(min-width: 640px)";
 const useWide = () => useSyncExternalStore(
   (f) => { const m = matchMedia(WIDE); m.addEventListener("change", f); return () => m.removeEventListener("change", f); },
@@ -27,22 +27,32 @@ function customLabel(r: { from: string; to: string }, tz: string) {
   return `${r.from} to ${r.to}`; // v4 frames: ISO days, also for one day
 }
 
+export function weekArrows(range: RangeState) {
+  const shift = "preset" in range && range.preset === "week" ? range.shift ?? 0 : null;
+  return { previous: shift === null || shift > -MAX_WEEK_SHIFT, next: shift === null || shift < 0 };
+}
+
 export function RangeBar() {
   const { range, setRange, tz, weekEnd, fiveEnd } = useDash();
   const wide = useWide();
   const [open, setOpen] = useState(false);
   const custom = !("preset" in range);
   const preset = "preset" in range ? range.preset : "";
-  const step = periodName(range, tz);
+  const step = preset === "week" ? "week window" : periodName(range, tz);
+  const arrows = weekArrows(range);
   const shift = (dir: 1 | -1) => setRange(shiftRange(range, dir, new Date(), "preset" in range && range.preset === "5h" ? fiveEnd : weekEnd, tz));
   const moreActive = custom || (preset !== "" && !PHONE.has(preset));
   const arrow = "size-11 sm:size-8 px-0";
   return (
     <div className="flex max-w-full items-center gap-1 overflow-x-auto">
-      <Button variant="outline" size="lg" className={arrow} data-testid="range-prev" aria-label={`Previous ${step}`} title={`Previous ${step}`} onClick={() => shift(-1)}><ChevronLeft className="size-4" /></Button>
+      <Button variant="outline" size="lg" className={arrow} data-testid="range-prev" disabled={!arrows.previous} aria-label={`Previous ${step}`} title={`Previous ${step}`} onClick={() => shift(-1)}><ChevronLeft className="size-4" /></Button>
       <ToggleGroup type="single" aria-label="Date range" value={preset} onValueChange={(v) => v && setRange({ preset: v as RangePreset })} className="max-w-full overflow-x-auto">
         {PRESETS.filter((p) => wide || PHONE.has(p.id)).map((p) => (
-          <ToggleItem key={p.id} value={p.id} aria-label={p.label} onClick={() => { if (preset === p.id && "shift" in range && range.shift) setRange({ preset: p.id }); }}>{p.label}</ToggleItem>
+          <ToggleItem key={p.id} className="max-sm:px-1.5 max-sm:text-xs" value={p.id} aria-label={p.label} onClick={() => { if (preset === p.id && "shift" in range && range.shift) setRange({ preset: p.id }); }}>
+            {p.id === "week" || p.id === "7" ? (
+              <><span className="max-[385px]:hidden">{p.label}</span><span className="min-[385px]:hidden">{p.id === "week" ? "Week" : "7d"}</span></>
+            ) : p.label}
+          </ToggleItem>
         ))}
       </ToggleGroup>
       <Popover open={open} onOpenChange={setOpen}>
@@ -68,12 +78,17 @@ export function RangeBar() {
         )}
         <PopoverContent className="w-auto max-w-[calc(100vw-1rem)]"><RangePicker range={range} tz={tz} wide={wide} onApply={(r) => { setRange(r); setOpen(false); }} /></PopoverContent>
       </Popover>
-      <Button variant="outline" size="lg" className={arrow} data-testid="range-next" aria-label={`Next ${step}`} title={`Next ${step}`} onClick={() => shift(1)}><ChevronRight className="size-4" /></Button>
+      <Button variant="outline" size="lg" className={arrow} data-testid="range-next" disabled={!arrows.next} aria-label={`Next ${step}`} title={`Next ${step}`} onClick={() => shift(1)}><ChevronRight className="size-4" /></Button>
     </div>
   );
 }
 
-const backName = (r: RangeState) => ("preset" in r ? (r.preset === "365" ? "last year" : `last ${r.preset} days`) : `${r.from} to ${r.to}`);
+export function backName(r: RangeState) {
+  if (!("preset" in r)) return `${r.from} to ${r.to}`;
+  if (r.preset === "week" || r.preset === "5h") return periodName(r);
+  if (r.preset === "1") return "today";
+  return r.preset === "365" ? "last year" : `last ${r.preset} days`;
+}
 export function BackButton() {
   const { back, setRange } = useDash();
   if (!back) return null;
