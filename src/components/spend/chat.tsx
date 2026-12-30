@@ -11,10 +11,10 @@ type Turn = { turn: number; ts: string | null; items: Item[] };
 type Page = { turns: Turn[]; next: number | null; total_turns: number };
 type State = "idle" | "loading" | "none" | "error" | { turns: Turn[]; next: number | null; total: number; more: "idle" | "busy" | "error" };
 
-export function Chat({ id }: { id: string }) {
+export function Chat({ id, pc }: { id: string; pc: string }) {
   const { tz, otherTool } = useDash();
   const [state, set] = useState<State>("idle");
-  const url = (after: number) => `/api/session/${encodeURIComponent(id)}/chat?after=${after}&limit=20`;
+  const url = (after: number) => `/api/session/${encodeURIComponent(id)}/chat?after=${after}&limit=20&pc=${encodeURIComponent(pc)}`;
   const first = () => {
     set("loading");
     fetch(url(-1)).then((r) => (r.status === 404 ? "none" : r.ok ? (r.json() as Promise<Page>).then((p): State => ({ turns: p.turns, next: p.next, total: p.total_turns, more: "idle" })) : "error")).then(set).catch(() => set("error"));

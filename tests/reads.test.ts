@@ -32,6 +32,7 @@ import { GET as tasks } from "../src/app/api/tasks/route";
 import { GET as ci } from "../src/app/api/ci/route";
 import { GET as pulse } from "../src/app/api/pulse/route";
 import { GET as power } from "../src/app/api/power/route";
+import { POST as search } from "../src/app/api/session-search/route";
 import { GET as session } from "../src/app/api/session/[id]/route";
 import { GET as sessionChat } from "../src/app/api/session/[id]/chat/route";
 import { GET as dbStats } from "../src/app/api/admin/db-stats/route";
@@ -142,6 +143,33 @@ describe("read routes", () => {
     expect((await sessionChat(get("/api/session/s1/chat"), ctx("s1"))).status).toBe(200);
     expect((await session(get("/api/session/nope"), ctx("nope"))).status).toBe(404);
     expect((await session(get("/api/session/%20x"), ctx(" x"))).status).toBe(404);
+  });
+
+  it("searches the selected range and opens a repeated session id on the chosen machine only", async () => {
+    const path = "/api/session-search";
+    expect((await search(new Request(get(path, null), { method: "POST" }))).status).toBe(401);
+    const params = { range: { from: DAY, to: DAY }, account: ACC, tz: "UTC", page: 0, query: "Opus 5.1" };
+    for (const bad of [{ page: -1 }, { page: 0.5 }, { page: "0" }, { query: "x".repeat(201) }, { range: {} }]) {
+      expect((await search(send(path, { ...params, ...bad }))).status).toBe(400);
+    }
+    await ingest(send("/api/ingest", upload));
+    await ingest(send("/api/ingest", { ...upload, pc: "pc-2", messages: [{ ...upload.messages[0], message_id: "another" }],
+      chat_turns: [{ ...upload.chat_turns[0], turn: 2 }] }));
+    const res = await search(send(path, { ...params, filters: { pc: ["pc-2"] } }));
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    const result = await res.json();
+    expect(result).toEqual({ total: 1, rows: [expect.objectContaining({ session_id: "s1", pc: "pc-2", tokens: 5300 })] });
+    expect(result.rows[0]).not.toHaveProperty("first_prompt");
+    expect((await (await search(send(path, params))).json()).total).toBe(2);
+    const detail = async (pc: string) => session(get(`/api/session/s1?pc=${pc}`), ctx("s1"));
+    const chat = async (pc: string) => sessionChat(get(`/api/session/s1/chat?pc=${pc}`), ctx("s1"));
+    expect(await (await detail("pc-1")).json()).toMatchObject({ pc: "pc-1", tokens: 15900 });
+    expect(await (await detail("pc-2")).json()).toMatchObject({ pc: "pc-2", tokens: 5300 });
+    expect((await detail("missing")).status).toBe(404);
+    expect((await (await chat("pc-1")).json()).total_turns).toBe(1);
+    expect(await (await chat("pc-2")).json()).toMatchObject({ total_turns: 1, turns: [{ turn: 2 }] });
+    expect((await chat("missing")).status).toBe(404);
+    expect((await sessionChat(get("/api/session/s1/chat?pc=pc-1", MEMBER), ctx("s1"))).status).toBe(404);
   });
 
   it("recompute needs a key and answers for a member", async () => {

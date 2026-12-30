@@ -20,7 +20,8 @@ const Sk = ({ className }: { className: string }) => <div data-slot="skeleton" c
 
 export default function Spend() {
   const { data, error, refetch, account, tz, otherTool, hasClaude } = useDash();
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [session, setSession] = useState<{ id: string; pc?: string } | null>(null);
+  const open = (id: string, pc?: string) => setSession({ id, pc });
   const [ciOpen, setCiOpen] = useState(false);
   const ci = useCi(data, account, tz);
   if (!data && error) {
@@ -42,17 +43,17 @@ export default function Spend() {
       <Efficiency d={data} />
       <SpendTrends />
       <div className={`grid gap-4 ${otherTool && !hasClaude ? "" : "lg:grid-cols-[2fr_1fr]"}`}>
-        <Sessions d={data} onOpen={setOpenId} />
+        <Sessions d={data} onOpen={open} />
         {otherTool ? <NotRecorded /> : <CostBySource d={data} ci={ci.data} open={ciOpen} onToggle={() => setCiOpen(!ciOpen)} />}
       </div>
       {ciOpen && !otherTool ? <CiCard d={data} ci={ci.data} onChanged={ci.reload} /> : null}
-      {otherTool ? null : <Mechanical d={data} onOpen={setOpenId} />}
+      {otherTool ? null : <Mechanical d={data} onOpen={open} />}
       {otherTool ? null : <TierOutcomes d={data} />}
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <KindCard d={data} onOpen={setOpenId} />
+        <KindCard d={data} onOpen={open} />
         <Context d={data} />
       </div>
-      <SessionDrawer id={openId} onClose={() => setOpenId(null)} />
+      <SessionDrawer id={session?.id ?? null} pc={session?.pc} onClose={() => setSession(null)} />
     </div>
   );
 }
