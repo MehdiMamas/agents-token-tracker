@@ -1,9 +1,8 @@
 "use client";
-import { ChevronsUpDown, UserRound } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useDash } from "@/components/dashboard/state";
-import { buttonClass } from "@/components/ui/button";
 import { Menu, MenuContent, MenuLabel, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "@/components/ui/dropdown";
 import { ACCOUNT_COOKIE, ACCOUNT_COOKIE_MAX_AGE, type AccountInfo, accountLabel, accountTitle, chooseAccount, normalizeAccountSpec, planName } from "@/lib/accounts-shared";
 import { lastSeen } from "@/lib/limit-view";
@@ -24,7 +23,7 @@ export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]
   const [now] = useState(() => new Date());
   if (pick.kind === "none") return null;
   const one = accounts.find((a) => a.account === pick.account)!;
-  const sub = !isClaudeAccount(one.account) ? planText(one) : one.email && one.displayName ? one.displayName : null;
+  const label = isClaudeAccount(one.account) && (one.email || one.displayName) ? `${toolOf(one.account).short} · ${accountTitle(one)}` : accountTitle(one);
   const groups = TOOLS.map((t) => [`${t.short} accounts`, accounts.filter((a) => toolOf(a.account) === t)] as const);
 
   // The choice is remembered in a cookie (for the server) and goes in the address (?accounts=, which wins over the cookie).
@@ -34,16 +33,12 @@ export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]
     router.replace(`${path}?${q}`, { scroll: false });
   }
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 flex-1 sm:flex-none">
       <Menu>
         <MenuTrigger asChild>
-          <button type="button" aria-label="Choose account" data-testid="account-switch" title={one.email ?? ""} className={buttonClass("outline", "lg", "h-9 sm:h-auto sm:min-h-8 sm:py-1")}>
-            <UserRound />
-            <span className="min-w-0 text-left">
-              <span className="block max-w-[14rem] truncate text-sm" data-testid="account-email">{accountTitle(one)}</span>
-              {sub ? <span className="hidden max-w-[14rem] truncate text-xs text-muted-foreground sm:block">{sub}</span> : null}
-            </span>
-            <ChevronsUpDown className="size-3.5 shrink-0 text-muted-foreground" />
+          <button type="button" aria-label="Choose account" data-testid="account-switch" title={[label, planText(one)].filter(Boolean).join(" · ")} className="picker w-full justify-between sm:max-w-52">
+            <span className="truncate" data-testid="account-email">{label}</span>
+            <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
         </MenuTrigger>
         <MenuContent align="start" className="w-80 max-w-[calc(100vw-1rem)]">

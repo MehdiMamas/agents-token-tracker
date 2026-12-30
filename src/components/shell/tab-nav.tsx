@@ -1,24 +1,40 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { TABS, tabHref, tabOf } from "@/lib/tabs";
+import { useDash } from "@/components/dashboard/state";
+import { rangeCaption } from "@/lib/range-pick";
+import { TABS, currentTab, tabHref } from "@/lib/tabs";
 
 export function TabNav() {
-  const active = tabOf(usePathname());
+  const active = currentTab(usePathname());
   const search = useSearchParams().toString();
   return (
-    <nav aria-label="Sections" data-testid="tab-nav" className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] sm:static sm:z-auto sm:border-t-0 sm:bg-transparent sm:pb-0">
-      <ul className="flex sm:gap-1 sm:border-b">
+    <nav aria-label="Sections" data-testid="tab-nav" className="order-last w-full pb-2 lg:order-none lg:w-auto lg:pb-0">
+      <ul className="flex justify-between gap-1 sm:justify-start">
         {TABS.map((t) => (
-          <li key={t.id} className="flex-1 sm:flex-none">
+          <li key={t.id}>
             <Link
               href={tabHref(t.href, search)}
-              aria-current={t.id === active ? "page" : undefined}
-              className={`relative flex h-14 items-center justify-center whitespace-nowrap text-sm sm:-mb-px sm:inline-flex sm:h-auto sm:border-b-2 sm:px-3 sm:py-2 sm:font-medium ${t.id === active ? "font-bold text-foreground sm:border-foreground" : "text-muted-foreground hover:text-foreground sm:border-transparent"}`}
+              aria-current={t === active ? "page" : undefined}
+              className="flex h-10 items-center justify-center rounded-lg px-2 text-[.8125rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand sm:h-9 sm:px-3.5 sm:text-sm"
             >{t.label}</Link>
           </li>
         ))}
       </ul>
     </nav>
+  );
+}
+
+export function PageTitle() {
+  const { data, viewOnly } = useDash();
+  const tab = currentTab(usePathname());
+  return (
+    <div className="min-w-0">
+      <h1 className="page-heading">{tab.title}</h1>
+      <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 text-[.8125rem] text-muted-foreground">
+        {data && <span data-testid="range-caption">{rangeCaption(data.range)}</span>}
+        {viewOnly && <span className="rounded-md bg-brand-soft px-2 py-1 text-xs font-medium text-brand">View only</span>}
+      </div>
+    </div>
   );
 }

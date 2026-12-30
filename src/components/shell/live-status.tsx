@@ -2,7 +2,6 @@
 import { Pause, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useDash } from "@/components/dashboard/state";
-import { Button } from "@/components/ui/button";
 
 const IDLE_MS = 30 * 60_000;
 // shortcut: the age label is "just now" under 10 s, else Ns/Nm/Nh, golden masks it.
@@ -11,27 +10,26 @@ const ago = (ms: number) => { const s = Math.max(0, Math.round(ms / 1000)); retu
 export function LiveStatus() {
   const [paused, setPaused] = useState(false);
   const [idle, setIdle] = useState(false);
-  const { data, lastAt, setStopPoll } = useDash();
+  const { data, lastAt, setStopPoll, error } = useDash();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     let last = Date.now();
     const id = setInterval(() => { const n = Date.now(); setNow(n); setIdle(n - last >= IDLE_MS); }, 1000);
     const wake = () => { last = Date.now(); setIdle(false); };
-    for (const e of ["mousemove", "keydown"]) window.addEventListener(e, wake);
-    return () => { clearInterval(id); for (const e of ["mousemove", "keydown"]) window.removeEventListener(e, wake); };
+    for (const e of ["pointermove", "pointerdown", "keydown"]) window.addEventListener(e, wake);
+    return () => { clearInterval(id); for (const e of ["pointermove", "pointerdown", "keydown"]) window.removeEventListener(e, wake); };
   }, []);
   const stopped = paused || idle;
   useEffect(() => { setStopPoll(stopped); }, [stopped, setStopPoll]);
-  const text = paused ? "Paused" : idle ? "Paused (idle)" : !data ? "Loading" : `Updated ${ago(now - (lastAt ?? now))}`;
+  const text = paused ? "Paused" : idle ? "Paused (idle)" : error ? "Update failed" : !data ? "Loading" : `Updated ${ago(now - (lastAt ?? now))}`;
   const label = paused ? "Resume live updates" : "Pause live updates";
   return (
-    <div role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground" title={idle && !paused ? "Live updates stop after 30 minutes without activity; move the mouse or press a key to resume" : undefined}>
-        <i aria-hidden className={`size-2 rounded-full ${stopped ? "bg-muted-foreground/50" : "bg-tier-haiku"}`} />
-        <span suppressHydrationWarning className="hidden whitespace-nowrap sm:inline">{text}</span>
-      <Button variant="ghost" size="sm" aria-label={label} title={label} onClick={() => setPaused(!paused)} className="min-h-11 sm:min-h-8">
-        {paused ? <Play /> : <Pause />}
-        <span className="hidden sm:inline">{paused ? "Resume" : "Pause"}</span>
-      </Button>
+    <div className="flex items-center sm:gap-1">
+      <span role="status" suppressHydrationWarning className="sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only">{text}</span>
+      <button type="button" aria-label={label} title={`${text} · ${label}`} onClick={() => setPaused(!paused)} className="frame-action relative gap-1">
+        <i aria-hidden className={`size-1.5 rounded-full ${error ? "bg-crit" : stopped || !data ? "bg-muted-foreground" : "bg-tier-haiku"}`} />
+        {paused ? <Play className="size-3.5" /> : <Pause className="size-3.5" />}
+      </button>
     </div>
   );
 }

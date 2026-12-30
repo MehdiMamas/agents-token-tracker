@@ -6,7 +6,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Agent Token Tracker",
-  description: "Claude Code token usage per PC, project, task and model",
+  description: "Token usage by account, computer, project and model",
   manifest: "/manifest.webmanifest",
   robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "Tokens", statusBarStyle: "black-translucent" },
@@ -16,7 +16,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f5f6f8" }, { media: "(prefers-color-scheme: dark)", color: "#0d1015" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f5f7fb" }, { media: "(prefers-color-scheme: dark)", color: "#0c1323" }],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
