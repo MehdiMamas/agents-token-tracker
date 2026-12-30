@@ -1,8 +1,12 @@
 // M4 read routes on PGlite: auth, a seeded upload, every read route answers, the card cache, the warm refresher, CI folding, power, session detail.
 import { PGlite } from "@electric-sql/pglite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ensureSeeded, resetAuthCaches, sha256Hex } from "../src/lib/auth";
 import { cachedCard, cardInput, cardKey, dropCards, expandParams, isFresh, refreshCard } from "../src/lib/card-cache";
+import { registry } from "../src/lib/card-registry";
+import { editPerson } from "../src/lib/people";
+import { clearTtlCaches } from "../src/lib/ttl-cache";
+import { PUT as updateAccounts } from "../src/app/api/people/[id]/accounts/route";
 import { WARM_KEY, warmHotCards } from "../src/lib/card-warm";
 import { foldCi, tokensByTier } from "../src/lib/ci";
 import { ensureSchema, query, setTestDb } from "../src/lib/db";
@@ -11,6 +15,7 @@ import { POST as ingest } from "../src/app/api/ingest/route";
 import { POST as ingestPower } from "../src/app/api/ingest/power/route";
 import { POST as dashboard } from "../src/app/api/dashboard/route";
 import { GET as accounts } from "../src/app/api/accounts/route";
+import { GET as machineTools } from "../src/app/api/machine-tools/route";
 import { GET as stats } from "../src/app/api/stats/route";
 import { GET as found } from "../src/app/api/found/route";
 import { GET as limitWindows } from "../src/app/api/limit-windows/route";
@@ -65,6 +70,7 @@ afterEach(() => {
 });
 
 const readRoutes: [string, (r: Request) => Promise<Response>, string][] = [
+  ["machine-tools", machineTools, "/api/machine-tools"],
   ["accounts", accounts, "/api/accounts"], ["stats", stats, "/api/stats"], ["found", found, "/api/found?pc=x"], ["limit-windows", limitWindows, `/api/limit-windows?account=${ACC}`],
   ["limit-reset", limitReset, `/api/limit-reset?account=${ACC}`], ["account-plan", accountPlan, `/api/account-plan?account=${ACC}`], ["people", people, "/api/people"],
   ["context-spend", contextSpend, "/api/context-spend?days=7"], ["kind-spend", kindSpend, "/api/kind-spend?days=7"], ["mechanical-spend", mechanicalSpend, "/api/mechanical-spend?days=7"],
@@ -87,6 +93,34 @@ describe("read routes", () => {
       const res = await h(get(p));
       expect(res.status, name).toBe(200);
       expect(res.headers.get("content-type"), name).toContain("json");
+    }
+  });
+
+  it("reuses tool activity only for the same viewer until their access changes", async () => {
+    await ingest(send("/api/ingest", upload));
+    await editPerson("friend", { scope: "account" });
+    const read = async (key: string) => (await machineTools(get("/api/machine-tools", key))).json();
+    const change = async (mode: "add" | "remove") => {
+      const req = new Request(send("/api/people/friend/accounts", { account: ACC, mode }), { method: "PUT" });
+      expect((await updateAccounts(req, ctx("friend"))).status).toBe(200);
+    };
+    const compute = vi.spyOn(registry, "machine-tools");
+    try {
+      const first = await read(ADMIN);
+      expect(first).toHaveLength(1);
+      clearTtlCaches(); // force the second request to read the stored card
+      expect(await read(ADMIN)).toEqual(first);
+      expect(compute).toHaveBeenCalledTimes(1);
+      expect(await read(MEMBER)).toEqual([]);
+      await change("add");
+      expect(await read(MEMBER)).toEqual(first);
+      await change("remove");
+      expect(await read(MEMBER)).toEqual([]);
+      expect(await read(ADMIN)).toEqual(first);
+      expect(compute).toHaveBeenCalledTimes(4);
+    } finally {
+      compute.mockRestore();
+      clearTtlCaches();
     }
   });
 

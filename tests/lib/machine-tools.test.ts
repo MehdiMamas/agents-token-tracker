@@ -1,0 +1,66 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { expect, it } from "vitest";
+import { ToolStatus } from "@/components/machines/machine-tools";
+import { query } from "@/lib/db";
+import { loadMachineTools, type MachineTool } from "@/lib/machine-tools";
+import { accountOf, CODEX } from "@/lib/tools";
+import { freshDb, msg } from "./helpers-seed";
+
+const claude = "a".repeat(64), codex = accountOf(CODEX, "b".repeat(64));
+const at = (hour: number) => `2026-11-01T${hour}:00:00.000Z`;
+
+it("keeps uploads, samples and oldest records separate by visible machine and tool", async () => {
+  await freshDb();
+  const add = (id: string, pc: string, account: string, person = "demo") =>
+    msg({ id, pc, account, person, ts: at(10), sid: id });
+  await add("a", "Desktop", claude);
+  await add("b", "Desktop", codex);
+  await add("c", "Desktop", accountOf(CODEX, "c".repeat(64)));
+  await add("d", "Other", claude, "other");
+  await add("e", "ci:job", claude);
+  await query(`update messages set updated_at = case message_id when 'a' then $1::timestamptz when 'c' then $2::timestamptz else $3::timestamptz end`, [at(11), at(15), at(12)]);
+  const snap = (pc: string, account: string, hour: number, person = "demo") =>
+    query(`insert into limit_snapshots (account, person, pc, window_name, used_pct, captured_at, resets_at)
+      values ($1, $2, $3, 'five_hour', 0, $4, $5)`, [account, person, pc, at(hour), at(18)]);
+  await snap("Desktop", codex, 13);
+  await snap("Desktop", codex, 14);
+  await snap("Desktop", codex, 16, "other");
+  await snap("Notebook", codex, 12);
+  const own = { id: "demo", mode: "own" as const, accounts: [codex, claude], unknown: {} };
+  expect(await loadMachineTools(own)).toEqual([
+    { pc: "Desktop", tool: "claude", uploaded: at(11), reading: null, oldest: at(10) },
+    { pc: "Desktop", tool: "codex", uploaded: at(12), reading: at(14), oldest: at(10) },
+    { pc: "Notebook", tool: "codex", uploaded: null, reading: at(12), oldest: at(12) },
+  ]);
+  expect(await loadMachineTools({ ...own, accounts: [] })).toEqual([]);
+  expect(await loadMachineTools({ ...own, mode: "account", accounts: [codex] })).toMatchObject([
+    { pc: "Desktop", tool: "codex", uploaded: at(12), reading: at(16) },
+    { pc: "Notebook", tool: "codex" },
+  ]);
+  const all = await loadMachineTools(null);
+  expect(all).toHaveLength(4);
+  expect(all[1]).toEqual({ pc: "Desktop", tool: "codex", uploaded: at(15), reading: at(16), oldest: at(10) });
+});
+
+it("honors the unknown-account scope for both unassigned messages and limit readings", async () => {
+  await freshDb();
+  await msg({ id: "one", sid: "s", ts: at(13), account: null });
+  await query(`insert into limit_snapshots (pc, person, account, window_name, used_pct, captured_at, resets_at)
+    values ('pc1', 'ann', 'unknown', 'five_hour', 5, $1, $2)`, [at(11), at(16)]);
+  const own = { mode: "own" as const, id: "ann", unknown: {} };
+  expect(await loadMachineTools({ ...own, accounts: ["unknown"] })).toMatchObject([
+    { pc: "pc1", tool: "claude", oldest: at(11), reading: at(11) },
+  ]);
+  expect(await loadMachineTools({ ...own, accounts: [codex] })).toEqual([]);
+});
+
+it("only marks a reading old after one hour and keeps missing fields independent", () => {
+  const row: MachineTool = { pc: "Notebook", tool: "codex", uploaded: null, reading: at(13), oldest: at(10) };
+  const render = (now: number) => renderToStaticMarkup(createElement(ToolStatus, { rows: [row], now, tz: "UTC" }));
+  const cutoff = Date.parse(at(14));
+  expect(render(cutoff)).not.toContain(">Old<");
+  const html = render(cutoff + 1);
+  for (const text of ["Codex", ">Old<", "Unknown", "Nov 1, 2026"]) expect(html).toContain(text);
+  expect(html).not.toContain("Claude");
+});

@@ -29,6 +29,7 @@ const ROUTES: Record<string, Cfg> = {
   "kind-spend": { account: true, compare: true, filters: true, range: "parse" },
   ci: { account: true, filters: true, range: "ci" },
   tasks: { account: true, filters: true, range: "parse" },
+  "machine-tools": {},
   power: { tz: true },
   stats: { account: true },
 };
