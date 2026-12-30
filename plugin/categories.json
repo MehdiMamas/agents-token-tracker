@@ -1,0 +1,56 @@
+{
+  "_doc": "Call categories, read by the uploader (ctt_categories.py) and by the dashboard (labels, order: src/lib/categories.ts). One assistant message is one call. Its category comes from the tool_use blocks in it: every block gets a category, and the message takes the one that comes first in 'priority'. A message with no tool_use block is 'planning'. Tool names: 'delegation' matches by exact name, prefix or suffix of the full tool name; 'build' and 'lookup' are exact names. Shell tools (Bash, PowerShell) are classified by command: the command is split into segments at unquoted && || ; | and newlines, each segment is stripped of wrappers and matched against 'segments' (first match wins), then against the read commands. A command takes the segment category that comes first in 'priority'; one with only read/search segments is 'lookup'. 'poll' is tested on the whole command first. Bump 'version' when rules change: the uploader then re-reads every transcript and rewrites the stored categories.",
+  "version": 10,
+  "priority": ["ci-wait", "delegation", "tests", "git/PR", "build", "scratch", "scripts", "setup", "system", "browser-mcp", "tooling", "lookup", "compaction", "other"],
+  "labels": {
+    "lookup": "Lookup",
+    "build": "Build",
+    "scratch": "Scratch files",
+    "tests": "Tests",
+    "git/PR": "Git / PR",
+    "ci-wait": "CI/deploy waiting",
+    "delegation": "Delegation",
+    "scripts": "Scripts",
+    "setup": "Setup / processes",
+    "system": "System",
+    "browser-mcp": "Browser / MCP",
+    "tooling": "Tool loading / questions",
+    "planning": "Replies (no tools)",
+    "other": "Other",
+    "compaction": "Compaction (estimated)",
+    "router": "Mod calls (model-router)"
+  },
+  "planning": "planning",
+  "default": "other",
+  "tools": {
+    "delegation": {
+      "names": ["Agent", "SendMessage", "ListAgents", "Workflow"],
+      "prefixes": ["Task"],
+      "suffixes": ["__delegate", "__message_worker", "__wait_workers", "__stop_worker", "__workers"]
+    },
+    "build": ["Edit", "MultiEdit", "Write", "NotebookEdit"],
+    "lookup": ["Read", "Grep", "Glob", "LS", "LSP", "NotebookRead"],
+    "browser-mcp": { "prefixes": ["mcp__"] },
+    "tooling": ["ToolSearch", "AskUserQuestion", "Skill", "TodoWrite", "EnterPlanMode", "ExitPlanMode"],
+    "shell": ["Bash", "PowerShell"]
+  },
+  "shell": {
+    "poll": "\\b(sleep|until|while|Start-Sleep)\\b[\\s\\S]*(\\bgh\\s+(run|pr|api|workflow)\\b|\\bvercel\\b|\\bcurl\\b|(?<!git )\\bstatus\\b)",
+    "wrappers": "^(?:(?:[A-Za-z_][A-Za-z0-9_]*=\\S*|time|sudo|nohup|exec|command|timeout(?:\\s+-[-\\w]+(?:=\\S+)?(?:\\s+(?:\\d[\\w.]*|[A-Z]+))?)*\\s+\\d[\\w.]*|nice(?:\\s+-n\\s*\\d+)?|env|(?:do|then|else|elif|if|while|until)(?=\\s))\\s+)+",
+    "segments": [
+      { "category": "ci-wait", "pattern": "^sleep\\s+\\d" },
+      { "category": "tests", "pattern": "^(?:(?:bash|sh|zsh|node|python3?|powershell|pwsh|cmd)\\s+(?:-\\w+\\s+)*)?(?:\\S*[/\\\\])?(?:[\\w.-]*test[\\w.-]*|verify[\\w.-]*)\\.(?:sh|mjs|cjs|js|py|ps1|bat|cmd)\\b" },
+      { "category": "ci-wait", "pattern": "^gh\\s+run\\s+(watch|view|list)\\b|^gh\\s+pr\\s+checks\\b.*--watch" },
+      { "category": "tests", "pattern": "^(?:(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:test|vitest|jest|e2e|playwright|typecheck|lint|build|tsc|check)\\b|npx\\s+(?:vitest|jest|playwright|tsc|eslint|prettier|next\\s+build)\\b|(?:vitest|jest|mocha|playwright|pytest|py\\.test|tsc|eslint|prettier|ruff|mypy|phpunit|rspec|ctest|tox|nox|xcodebuild|make|cmake|Invoke-Pester)\\b|python3?\\s+-m\\s+(?:pytest|unittest|mypy|ruff)\\b|cargo\\s+(?:test|nextest|build|check|clippy)\\b|go\\s+(?:test|build|vet)\\b|dotnet\\s+(?:test|build)\\b|swift\\s+(?:test|build)\\b|gradlew?\\s+(?:test|build)\\b|mvn\\s+(?:test|package|verify)\\b|next\\s+build\\b|vite\\s+build\\b|claude\\s+plugin\\s+test\\b)|\\be2e\\b|\\bunittest\\b" },
+      { "category": "git/PR", "pattern": "^(?:git|gh)\\b" },
+      { "category": "scripts", "pattern": "^(?:python3?|node|ruby|perl|php|bash|sh|zsh|deno|bun|tsx|npx\\s+tsx|powershell|pwsh|cmd)(?:\\s|$)|^[\\w.-]+\\.(?:mjs|cjs|js|py|ps1|bat|cmd)(?:\\s|$)" },
+      { "category": "setup", "pattern": "^(?:(?:npm|pnpm|yarn|bun)\\s+(?:run\\s+)?(?:install|i|ci|add|remove|uninstall|update|link|dev|start|serve)\\b|npx\\s+(?:next\\s+dev|kill-port)\\b|pip3?\\s+install|python3?\\s+-m\\s+pip\\b|brew|docker|docker-compose|mkdir|rm|rmdir|cp|mv|kill|pkill|killall|chmod|chown|ln|touch|lsof|launchctl)(?:\\s|$)" },
+      { "category": "system", "pattern": "^(?:tasklist|Get-CimInstance|Get-WmiObject|Get-Process|Stop-Process|taskkill|wmic|reg)(?:\\.exe)?(?:\\s|$)" },
+      { "category": "scripts", "pattern": "^(?:(?:npm|pnpm|yarn|bun)\\s+(?:run|exec|x)\\b|npx\\b)" },
+      { "category": "setup", "pattern": "^(?:npm|pnpm|yarn)(?:\\s|$)" }
+    ],
+    "read_commands": ["cat", "head", "tail", "ls", "dir", "find", "grep", "egrep", "fgrep", "rg", "wc", "awk", "pwd", "tree", "du", "stat", "file", "which", "Get-ChildItem", "Get-Content", "Select-String", "Get-Item", "Test-Path", "Get-Location", "cut", "tr", "sort", "uniq", "comm", "jq", "diff", "basename", "dirname", "realpath", "readlink", "date", "uname", "whoami", "hostname", "nl", "column", "paste", "od", "xxd", "ps", "sed"],
+    "read_commands_with": {},
+    "neutral_commands": ["cd", "pushd", "popd", "echo", "printf", "export", "set", "true", "false", ":", "[", "[[", "test", "for", "done", "fi", "Set-Location", "Write-Output", "Write-Host"]
+  }
+}

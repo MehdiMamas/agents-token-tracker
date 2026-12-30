@@ -1,0 +1,16 @@
+{
+  "name": "agents-token-tracker",
+  "version": "0.2.0",
+  "description": "Your own dashboard of Claude Code and Codex token usage and limits, stored on your computer.",
+  "license": "MIT",
+  "homepage": "https://github.com/MehdiMamas/agents-token-tracker#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/MehdiMamas/agents-token-tracker.git", "directory": "npm" },
+  "bugs": "https://github.com/MehdiMamas/agents-token-tracker/issues",
+  "type": "module",
+  "bin": { "agents-token-tracker": "bin/cli.mjs" },
+  "files": ["bin", "app", "plugin", ".claude-plugin", "install.py"],
+  "publishConfig": { "access": "public" },
+  "engines": { "node": ">=20.9" },
+  "os": ["darwin", "win32", "linux"],
+  "keywords": ["claude", "claude-code", "codex", "tokens", "usage", "dashboard"]
+}

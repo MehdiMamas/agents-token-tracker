@@ -1,0 +1,4 @@
+{
+  "extraPaths": ["plugin/scripts"],
+  "exclude": ["node_modules", ".next", ".worktrees"]
+}

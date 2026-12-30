@@ -1,0 +1,11 @@
+{
+  "name": "claude-token-tracker",
+  "owner": { "name": "claude-token-tracker" },
+  "plugins": [
+    {
+      "name": "token-tracker",
+      "source": "./plugin",
+      "description": "Uploads Claude Code and Codex token usage to the Agent Token Tracker dashboard."
+    }
+  ]
+}

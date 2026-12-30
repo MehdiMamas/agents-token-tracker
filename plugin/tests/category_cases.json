@@ -1,0 +1,969 @@
+{
+ "_doc": "Used by plugin/tests/test_categories.py. bash: shell command -> category. calls: [tool name, shell command or null] per tool_use block of one assistant message -> category (no blocks = planning).",
+ "bash": [
+  {
+   "command": "cat package.json",
+   "category": "lookup"
+  },
+  {
+   "command": "sed -n '1,40p' src/a.ts",
+   "category": "lookup"
+  },
+  {
+   "command": "head -50 file | grep foo",
+   "category": "lookup"
+  },
+  {
+   "command": "ls -la && pwd",
+   "category": "lookup"
+  },
+  {
+   "command": "cd /x/y && find . -name '*.ts' | wc -l",
+   "category": "lookup"
+  },
+  {
+   "command": "rg \"a|b\" src",
+   "category": "lookup"
+  },
+  {
+   "command": "grep -rn \"git commit\" .",
+   "category": "lookup"
+  },
+  {
+   "command": "awk '{print $1}' f.txt",
+   "category": "lookup"
+  },
+  {
+   "command": "tail -n 20 log.txt 2>&1",
+   "category": "lookup"
+  },
+  {
+   "command": "Get-ChildItem -Recurse src",
+   "category": "lookup"
+  },
+  {
+   "command": "Get-Content a.txt",
+   "category": "lookup"
+  },
+  {
+   "command": "sed -i 's/a/b/' f",
+   "category": "build"
+  },
+  {
+   "command": "find . -name x -delete",
+   "category": "other"
+  },
+  {
+   "command": "cat <<'EOF' > f.txt\nhello\nEOF",
+   "category": "build"
+  },
+  {
+   "command": "echo hi > out.txt",
+   "category": "build"
+  },
+  {
+   "command": "npm test",
+   "category": "tests"
+  },
+  {
+   "command": "npm run test:py",
+   "category": "tests"
+  },
+  {
+   "command": "cd app && pnpm vitest run",
+   "category": "tests"
+  },
+  {
+   "command": "npx vitest run tests/a.test.ts",
+   "category": "tests"
+  },
+  {
+   "command": "python -m pytest plugin/tests",
+   "category": "tests"
+  },
+  {
+   "command": "python -m unittest discover -s plugin/tests",
+   "category": "tests"
+  },
+  {
+   "command": "npm run e2e",
+   "category": "tests"
+  },
+  {
+   "command": "node scripts/e2e.mjs",
+   "category": "tests"
+  },
+  {
+   "command": "npm run typecheck",
+   "category": "tests"
+  },
+  {
+   "command": "npm run lint && npm run build",
+   "category": "tests"
+  },
+  {
+   "command": "tsc --noEmit",
+   "category": "tests"
+  },
+  {
+   "command": "cargo test --all",
+   "category": "tests"
+  },
+  {
+   "command": "go test ./...",
+   "category": "tests"
+  },
+  {
+   "command": "dotnet test",
+   "category": "tests"
+  },
+  {
+   "command": "claude plugin test x",
+   "category": "tests"
+  },
+  {
+   "command": "timeout 120 npm run test",
+   "category": "tests"
+  },
+  {
+   "command": "CI=1 npx playwright test",
+   "category": "tests"
+  },
+  {
+   "command": "git status",
+   "category": "git/PR"
+  },
+  {
+   "command": "git add -A && git commit -m \"fix: a | b\"",
+   "category": "git/PR"
+  },
+  {
+   "command": "cd repo && git log --oneline | head",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh pr create --title x",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh pr view 12",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh run rerun 55",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh api repos/a/b",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh pr checks 12",
+   "category": "git/PR"
+  },
+  {
+   "command": "git commit -m \"$(cat <<'EOF'\nmsg\nEOF\n)\"",
+   "category": "git/PR"
+  },
+  {
+   "command": "gh run watch 123",
+   "category": "ci-wait"
+  },
+  {
+   "command": "gh run view 123 --log",
+   "category": "ci-wait"
+  },
+  {
+   "command": "gh run list --limit 5",
+   "category": "ci-wait"
+  },
+  {
+   "command": "gh pr checks 12 --watch",
+   "category": "ci-wait"
+  },
+  {
+   "command": "sleep 60 && gh run list",
+   "category": "ci-wait"
+  },
+  {
+   "command": "until gh run view 9 | grep -q completed; do sleep 10; done",
+   "category": "ci-wait"
+  },
+  {
+   "command": "while true; do curl -s https://x/api/health; sleep 5; done",
+   "category": "ci-wait"
+  },
+  {
+   "command": "sleep 30; vercel ls",
+   "category": "ci-wait"
+  },
+  {
+   "command": "git add . && npm test",
+   "category": "tests"
+  },
+  {
+   "command": "git commit -m x && gh run watch 1",
+   "category": "ci-wait"
+  },
+  {
+   "command": "ls && node build.js",
+   "category": "scripts"
+  },
+  {
+   "command": "npm install",
+   "category": "setup"
+  },
+  {
+   "command": "node scripts/gen-bundle.mjs",
+   "category": "scripts"
+  },
+  {
+   "command": "python tracker.py status",
+   "category": "scripts"
+  },
+  {
+   "command": "curl -s https://x",
+   "category": "other"
+  },
+  {
+   "command": "vercel deploy",
+   "category": "other"
+  },
+  {
+   "command": "sleep 5",
+   "category": "ci-wait"
+  },
+  {
+   "command": "echo hello",
+   "category": "other"
+  },
+  {
+   "command": "",
+   "category": "other"
+  },
+  {
+   "command": "T=src/x.test.ts",
+   "category": "other"
+  },
+  {
+   "command": "T=src/x.test.ts; npx vitest $T",
+   "category": "tests"
+  },
+  {
+   "command": "F=a.txt; cat $F",
+   "category": "lookup"
+  },
+  {
+   "command": "cat >> notes.md <<'EOF'\nx\nEOF",
+   "category": "build"
+  },
+  {
+   "command": "echo hi | tee out.log",
+   "category": "build"
+  },
+  {
+   "command": "sed -i '' 's/a/b/' f",
+   "category": "build"
+  },
+  {
+   "command": "cat f | cut -d: -f1 | sort | uniq -c",
+   "category": "lookup"
+  },
+  {
+   "command": "tr a b < f",
+   "category": "lookup"
+  },
+  {
+   "command": "jq .a f.json",
+   "category": "lookup"
+  },
+  {
+   "command": "comm -12 a b",
+   "category": "lookup"
+  },
+  {
+   "command": "find . -name '*.ts' | xargs grep foo",
+   "category": "lookup"
+  },
+  {
+   "command": "find . -name '*.ts' | xargs rm",
+   "category": "setup"
+  },
+  {
+   "command": "./scripts/test.sh",
+   "category": "tests"
+  },
+  {
+   "command": "bash scripts/verify-all.sh",
+   "category": "tests"
+  },
+  {
+   "command": "python3 -c 'print(1)'",
+   "category": "scripts"
+  },
+  {
+   "command": "node -e 'x'",
+   "category": "scripts"
+  },
+  {
+   "command": "bash run.sh",
+   "category": "scripts"
+  },
+  {
+   "command": "pnpm add zod",
+   "category": "setup"
+  },
+  {
+   "command": "pip install requests",
+   "category": "setup"
+  },
+  {
+   "command": "brew install jq",
+   "category": "setup"
+  },
+  {
+   "command": "docker compose up",
+   "category": "setup"
+  },
+  {
+   "command": "mkdir -p a/b",
+   "category": "setup"
+  },
+  {
+   "command": "rm -rf dist",
+   "category": "setup"
+  },
+  {
+   "command": "pkill -f next",
+   "category": "setup"
+  },
+  {
+   "command": "npm run dev",
+   "category": "setup"
+  },
+  {
+   "command": "chmod +x f",
+   "category": "setup"
+  },
+  {
+   "command": "sleep 30",
+   "category": "ci-wait"
+  },
+  {
+   "command": "timeout -k 5 10 node x.mjs",
+   "category": "scripts"
+  },
+  {
+   "command": "timeout -k 5 npm test",
+   "category": "tests"
+  },
+  {
+   "command": "timeout 30 npm run lint",
+   "category": "tests"
+  },
+  {
+   "command": "./ram-gate.mjs --check",
+   "category": "scripts"
+  },
+  {
+   "command": ".\\x.ps1",
+   "category": "scripts"
+  },
+  {
+   "command": ".\\build-it.cmd",
+   "category": "scripts"
+  },
+  {
+   "command": "script.py arg",
+   "category": "scripts"
+  },
+  {
+   "command": ".\\test.bat",
+   "category": "tests"
+  },
+  {
+   "command": "./run-tests.sh",
+   "category": "tests"
+  },
+  {
+   "command": "node scripts/test-x.mjs",
+   "category": "tests"
+  },
+  {
+   "command": "node_modules/.bin/vitest run",
+   "category": "tests"
+  },
+  {
+   "command": "node_modules\\.bin\\tsc --noEmit",
+   "category": "tests"
+  },
+  {
+   "command": "(node x.js)",
+   "category": "scripts"
+  },
+  {
+   "command": "(cd a && node b.mjs)",
+   "category": "scripts"
+  },
+  {
+   "command": "npm run foo",
+   "category": "scripts"
+  },
+  {
+   "command": "npm run build",
+   "category": "tests"
+  },
+  {
+   "command": "npm run dev",
+   "category": "setup"
+  },
+  {
+   "command": "npm exec x",
+   "category": "scripts"
+  },
+  {
+   "command": "npx cowsay hi",
+   "category": "scripts"
+  },
+  {
+   "command": "pnpm exec foo",
+   "category": "scripts"
+  },
+  {
+   "command": "npm view foo",
+   "category": "setup"
+  },
+  {
+   "command": "next build",
+   "category": "tests"
+  },
+  {
+   "command": "tasklist /v",
+   "category": "system"
+  },
+  {
+   "command": "Get-CimInstance Win32_Processor",
+   "category": "system"
+  },
+  {
+   "command": "Get-Process node",
+   "category": "system"
+  },
+  {
+   "command": "Stop-Process -Id 4",
+   "category": "system"
+  },
+  {
+   "command": "taskkill /F /PID 4",
+   "category": "system"
+  },
+  {
+   "command": "wmic cpu get name",
+   "category": "system"
+  },
+  {
+   "command": "reg query HKLM",
+   "category": "system"
+  },
+  {
+   "command": "sed s/a/b/ f",
+   "category": "lookup"
+  },
+  {
+   "command": "-n",
+   "category": "other"
+  },
+  {
+   "command": "cat > /tmp/x",
+   "category": "scratch"
+  },
+  {
+   "command": "printf 'a' > /tmp/x",
+   "category": "scratch"
+  },
+  {
+   "command": "sed -i 's/a/b/' src/a.ts",
+   "category": "build"
+  },
+  {
+   "command": "sed -i 's/a/b/' /tmp/a.txt",
+   "category": "scratch"
+  },
+  {
+   "command": "cat > src/x.ts && cat > /tmp/x",
+   "category": "build"
+  },
+  {
+   "command": "echo a > $OUT",
+   "category": "build"
+  },
+  {
+   "command": "echo a | tee /tmp/a",
+   "category": "scratch"
+  }
+ ],
+ "calls": [
+  {
+   "calls": [],
+   "category": "planning"
+  },
+  {
+   "calls": [
+    [
+     "Read",
+     null
+    ],
+    [
+     "Grep",
+     null
+    ]
+   ],
+   "category": "lookup"
+  },
+  {
+   "calls": [
+    [
+     "Glob",
+     null
+    ]
+   ],
+   "category": "lookup"
+  },
+  {
+   "calls": [
+    [
+     "Edit",
+     null
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     null
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "MultiEdit",
+     null
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "NotebookEdit",
+     null
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Read",
+     null
+    ],
+    [
+     "Bash",
+     "npm test"
+    ]
+   ],
+   "category": "tests"
+  },
+  {
+   "calls": [
+    [
+     "Edit",
+     null
+    ],
+    [
+     "Bash",
+     "git status"
+    ]
+   ],
+   "category": "git/PR"
+  },
+  {
+   "calls": [
+    [
+     "Edit",
+     null
+    ],
+    [
+     "Bash",
+     "ls"
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "ls"
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "lookup"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "ls"
+    ],
+    [
+     "Bash",
+     "node x.js"
+    ]
+   ],
+   "category": "scripts"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "git push"
+    ],
+    [
+     "Bash",
+     "gh run watch 1"
+    ]
+   ],
+   "category": "ci-wait"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__delegate",
+     null
+    ],
+    [
+     "Bash",
+     "npm test"
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__message_worker",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__wait_workers",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__stop_worker",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__workers",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "Agent",
+     null
+    ],
+    [
+     "Edit",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "TaskCreate",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "SendMessage",
+     null
+    ]
+   ],
+   "category": "delegation"
+  },
+  {
+   "calls": [
+    [
+     "mcp__session-manager__delegate",
+     null
+    ],
+    [
+     "Bash",
+     "gh run watch 1"
+    ]
+   ],
+   "category": "ci-wait"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "git commit -m x"
+    ],
+    [
+     "Edit",
+     null
+    ]
+   ],
+   "category": "git/PR"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "npm test"
+    ],
+    [
+     "Bash",
+     "git commit -m x"
+    ]
+   ],
+   "category": "tests"
+  },
+  {
+   "calls": [
+    [
+     "WebFetch",
+     null
+    ]
+   ],
+   "category": "other"
+  },
+  {
+   "calls": [
+    [
+     "ToolSearch",
+     null
+    ]
+   ],
+   "category": "tooling"
+  },
+  {
+   "calls": [
+    [
+     "mcp__claude-in-chrome__navigate",
+     null
+    ]
+   ],
+   "category": "browser-mcp"
+  },
+  {
+   "calls": [
+    [
+     "Skill",
+     null
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "tooling"
+  },
+  {
+   "calls": [
+    [
+     "PowerShell",
+     "Get-Content a.txt"
+    ]
+   ],
+   "category": "lookup"
+  },
+  {
+   "calls": [
+    [
+     "PowerShell",
+     "pytest"
+    ]
+   ],
+   "category": "tests"
+  },
+  {
+   "calls": [
+    [
+     "mcp__claude-in-chrome__navigate",
+     null
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "browser-mcp"
+  },
+  {
+   "calls": [
+    [
+     "AskUserQuestion",
+     null
+    ]
+   ],
+   "category": "tooling"
+  },
+  {
+   "calls": [
+    [
+     "TodoWrite",
+     null
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "tooling"
+  },
+  {
+   "calls": [
+    [
+     "ExitPlanMode",
+     null
+    ]
+   ],
+   "category": "tooling"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "npm install"
+    ],
+    [
+     "Edit",
+     null
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "npm install"
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "setup"
+  },
+  {
+   "calls": [
+    [
+     "Bash",
+     "python3 x.py"
+    ],
+    [
+     "Read",
+     null
+    ]
+   ],
+   "category": "scripts"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     "/tmp/x.txt"
+    ]
+   ],
+   "category": "scratch"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     "/Users/u/.claude/scratchpad/a.py"
+    ]
+   ],
+   "category": "scratch"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     "C:\\Users\\u\\Temp\\a.py"
+    ]
+   ],
+   "category": "scratch"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     "/repo/src/a.ts"
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Write",
+     "/tmp/x"
+    ],
+    [
+     "Edit",
+     "/repo/a.ts"
+    ]
+   ],
+   "category": "build"
+  },
+  {
+   "calls": [
+    [
+     "Edit",
+     null
+    ]
+   ],
+   "category": "build"
+  }
+ ]
+}

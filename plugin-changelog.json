@@ -1,0 +1,480 @@
+[
+  {
+    "version": "1.25.0",
+    "date": "2026-12-30",
+    "notes": [
+      "The tracker finds the tools on a computer by itself and treats them alike; one that is not there is no longer mentioned.",
+      "The tray icon shows the limits of every tool in use, Codex as % left; its colour follows the one nearest to its limit.",
+      "A problem with one tool no longer stops the upload of another."
+    ]
+  },
+  {
+    "version": "1.24.2",
+    "date": "2026-12-30",
+    "notes": [
+      "A computer without Claude Code gets updates by itself too: the tray icon now looks for them every 30 minutes."
+    ]
+  },
+  {
+    "version": "1.24.1",
+    "date": "2026-12-29",
+    "notes": [
+      "The menu bar icon installs again on a Mac that uses Apple's own Python 3.9."
+    ]
+  },
+  {
+    "version": "1.24.0",
+    "date": "2026-12-28",
+    "notes": [
+      "Codex limits stay current when the work ran in the ChatGPT cloud or on another device: every 5 minutes the tracker asks the Codex program on this computer for the account's limits.",
+      "It also asks for the account's tokens per day, which include cloud tasks. Codex uses its own sign-in for this; the tracker never reads or sends it."
+    ]
+  },
+  {
+    "version": "1.23.0",
+    "date": "2026-12-28",
+    "notes": [
+      "The tracker is called Agent Token Tracker now, as it covers Claude Code and Codex. The tray icon, the shortcuts and the Mac app carry the new name and replace the old ones; folders, settings and the plugin's id stay the same.",
+      "A computer without Claude Code can be set up too: the tray or menu bar icon sends its Codex usage."
+    ]
+  },
+  {
+    "version": "1.22.0",
+    "date": "2026-12-28",
+    "notes": [
+      "Codex has its own account in the dashboard's account picker. Every Codex log on this computer is read once more, compressed and archived ones too, and sent with sessions, projects, categories and models like Claude Code's.",
+      "The account's email, name and plan are read from Codex's own sign-in file, as they already were for Claude Code. Its tokens are never read out or sent.",
+      "Codex limit readings are sent with the length of their window, and all older ones found in the logs are kept.",
+      "An answer copied into a second log by a fork or a resumed session is counted once."
+    ]
+  },
+  {
+    "version": "1.21.0",
+    "date": "2026-12-28",
+    "notes": [
+      "Limit readings taken while the server is unreachable are kept and sent later; before, only the latest one was.",
+      "Without the tray icon, uploads that failed are retried every 10 minutes instead of waiting for the next Claude Code session.",
+      "Pointing the tracker at another server sends this PC's whole history to it.",
+      "On another server Upload chats starts off and automatic updates start on. A server you come back to gets this PC under the name it already knows, so nothing is counted twice.",
+      "For a command that fits no category only the program's name is sent, never a value from the command, which could be a password.",
+      "Uninstalling also removes your key from config.json, and ends an upload that is running. Turning Upload chats off ends one too; the rest then goes out without chats.",
+      "An automatic update no longer brings back what you uninstalled while it ran.",
+      "The tray no longer gives its sign-in link to other programs or accounts on the PC.",
+      "The installer remembers --no-statusline and --no-tray; before, installing again brought both back, and every update the status line. To turn them on again: tracker.py configure --statusline on, then install again; tracker.py tray-setup --enable.",
+      "A settings.json of Claude Code that is a link, for example into a dotfiles folder, stays a link.",
+      "sync --all --force also sends the model router's usage again, so a dashboard put back from a backup gets that too.",
+      "On macOS and Linux the tracker's settings, upload list, power readings and log are readable only by you, and the installer keeps the permissions of Claude Code's settings.json.",
+      "The installer accepts keys that start with a dash.",
+      "On Windows without Git Bash the hooks run; before, PowerShell refused them. Hooks also work when your user name has a letter like ë.",
+      "On macOS and Linux the hooks and the status line go on when the Python that installed them is removed, as Homebrew does after an upgrade.",
+      "A dashboard on this PC is asked directly, not through a web proxy.",
+      "--no-tray also removes a tray icon that is already there.",
+      "On a PC whose Python is older than 3.14, the tray also gets a reader for Codex's compressed logs."
+    ]
+  },
+  {
+    "version": "1.20.0",
+    "date": "2026-12-28",
+    "notes": [
+      "Codex usage is tracked too: token counts, model, project and limits from Codex's own logs, on a PC that has Codex. No chat text and no sign-in is sent. Turn it off with `tracker.py configure --codex off`."
+    ]
+  },
+  {
+    "version": "1.19.0",
+    "date": "2026-12-28",
+    "notes": [
+      "New command `tracker.py switch --endpoint URL`: moves this PC's uploads to another server, such as your own PC, only once that server accepts your key. `--back` returns to the previous one, `--resend` sends all history again."
+    ]
+  },
+  {
+    "version": "1.18.1",
+    "date": "2026-12-06",
+    "notes": [
+      "Limits keep updating without the terminal status line: every 10 minutes the uploader reads your 5-hour and weekly usage from Anthropic with Claude Code's own sign-in (desktop app, Tutti)."
+    ]
+  },
+  {
+    "version": "1.18.0",
+    "date": "2026-11-28",
+    "notes": [
+      "Rewritten uploader, status line, tray, power collector and installer: same behaviour, faster status line, cleaner uninstall."
+    ]
+  },
+  {
+    "version": "1.17.8",
+    "date": "2026-11-25",
+    "notes": [
+      "Power collector also runs on macOS: measured whole-machine watts from the battery controller, split across processes by CPU time."
+    ]
+  },
+  {
+    "version": "1.17.7",
+    "date": "2026-11-15",
+    "notes": [
+      "Fewer uploads: the status line and the end of a turn share one live upload every 2 minutes, limits go out at most every 2 minutes, and the tray syncs every 2 minutes. Session end still uploads at once."
+    ]
+  },
+  {
+    "version": "1.17.6",
+    "date": "2026-11-12",
+    "notes": [
+      "Power collector: restarts itself after a plugin update, stops while tracking is paused, and picks up a rotated key; lock errors are logged."
+    ]
+  },
+  {
+    "version": "1.17.4",
+    "date": "2026-11-11",
+    "notes": [
+      "Power collector also runs without a tray (WSL, headless Linux); tray setup repairs a venv without pip."
+    ]
+  },
+  {
+    "version": "1.17.3",
+    "date": "2026-11-11",
+    "notes": [
+      "Power: the tray loop and a manual power run now take turns on the buckets file through a lock, so neither drops the other's buckets.",
+      "Power: a PC name that belongs to another person is refused (403); the chunk is dropped instead of retried, and the log says how to set your own name.",
+      "Power: a blank process name is sent as (unknown) instead of making the server refuse the chunk."
+    ]
+  },
+  {
+    "version": "1.17.2",
+    "date": "2026-11-11",
+    "notes": [
+      "Advisor calls (for example Fable) are counted as their own usage rows with their own model, so the per-model split includes them.",
+      "Prices Fable 5.2."
+    ]
+  },
+  {
+    "version": "1.17.1",
+    "date": "2026-11-11",
+    "notes": [
+      "New: tracker.py mark-reset [--at ISO] tells the dashboard the weekly limit was reset by hand, and tracker.py bank N sets how many free resets can still be claimed.",
+      "The Limits page now splits the week at every reset, early ones included, and shows the time left, the percent left and the projected percent at the reset."
+    ]
+  },
+  {
+    "version": "1.16.13",
+    "date": "2026-11-07",
+    "notes": [
+      "New: tracker.py power --loop estimates watts per process and repo from CPU and GPU use (optional Shelly plug for exact wall power) and uploads 15-minute buckets for the Power page.",
+      "The tray now starts the power collector by itself on Windows and Linux; no extra Startup entry."
+    ]
+  },
+  {
+    "version": "1.16.12",
+    "date": "2026-11-07",
+    "notes": [
+      "macOS: the tray icon comes back on its own after a crash or kill; Quit still keeps it closed.",
+      "macOS: the tray app is signed with the owner's Developer ID (hardened runtime, stable bundle id) when that identity is in the keychain, so privacy grants survive updates; otherwise it is signed ad hoc with a warning.",
+      "macOS: plugin updates no longer change the signed tray app; it launches the current version through a small script beside it, so the signature and privacy grants stay.",
+      "Tests never start a real tray app or touch the real install folder."
+    ]
+  },
+  {
+    "version": "1.16.11",
+    "date": "2026-11-05",
+    "notes": [
+      "On Linux, a closed tray no longer keeps answering a second launch: the single-instance lock now stops serving when it is released."
+    ]
+  },
+  {
+    "version": "1.16.10",
+    "date": "2026-11-05",
+    "notes": [
+      "Uploads workflow agent usage (subagents/workflows); the dashboard was missing it."
+    ]
+  },
+  {
+    "version": "1.16.9",
+    "date": "2026-11-01",
+    "notes": [
+      "A full sync on Windows no longer fails while the tray or status line is writing its files: saves are retried, the update-check stamp lives in its own file, and the catch-up time is saved under the sync lock."
+    ]
+  },
+  {
+    "version": "1.16.8",
+    "date": "2026-11-01",
+    "notes": [
+      "Calls without tools are now labelled Replies (no tools), and writes that only touch temp or scratch files get their own category, Scratch files, instead of Build. Only the category is uploaded, never the file path."
+    ]
+  },
+  {
+    "version": "1.16.7",
+    "date": "2026-11-01",
+    "notes": [
+      "Spend from a session that works in a git worktree is now filed under the worktree's branch instead of main, so it links to the pull request. Only the branch name is uploaded."
+    ]
+  },
+  {
+    "version": "1.16.6",
+    "date": "2026-10-30",
+    "notes": [
+      "Estimates a compaction's cost lower and closer to real: the old context is priced as cache read and the output as the size of the summary. Only token counts are uploaded."
+    ]
+  },
+  {
+    "version": "1.16.5",
+    "date": "2026-10-30",
+    "notes": [
+      "Sends the helper-job end states that earlier versions skipped, once. Only states and numbers are uploaded."
+    ]
+  },
+  {
+    "version": "1.16.4",
+    "date": "2026-10-30",
+    "notes": [
+      "Reports how many seconds each session waited on you and on CI. Only the two numbers are uploaded."
+    ]
+  },
+  {
+    "version": "1.16.3",
+    "date": "2026-10-30",
+    "notes": [
+      "Reports how each routed helper job ended (done, failed or abandoned) and its tool-call count and PRs, when model-router logged it. Only states, numbers and the PR link are uploaded."
+    ]
+  },
+  {
+    "version": "1.16.2",
+    "date": "2026-10-30",
+    "notes": [
+      "Reports how a session ended (finished, failed, abandoned or waiting for you), its tool-call count and PRs, when session-manager logged it. Only states and numbers are uploaded."
+    ]
+  },
+  {
+    "version": "1.16.1",
+    "date": "2026-10-30",
+    "notes": [
+      "Max 20x is now called Ultra. The tray icon follows the weekly limit when there is no 5-hour reading."
+    ]
+  },
+  {
+    "version": "1.16.0",
+    "date": "2026-10-25",
+    "notes": [
+      "Counts failed tool calls (by tool), your interrupts and rejected tool calls per session and turn. Only the numbers are uploaded, never the text."
+    ]
+  },
+  {
+    "version": "1.15.11",
+    "date": "2026-10-22",
+    "notes": [
+      "The macOS tray no longer crashes on start on macOS 27: every menu and icon change now runs on the main thread."
+    ]
+  },
+  {
+    "version": "1.15.10",
+    "date": "2026-10-19",
+    "notes": [
+      "Uploads the model router's job links (job id, helper agent id, helper session) so each helper job's own cost can be shown per model."
+    ]
+  },
+  {
+    "version": "1.15.9",
+    "date": "2026-10-19",
+    "notes": [
+      "Uploads the model router's routing decisions (tier, model, reason code, escalations; never prompt text) so each tier's outcomes can be measured."
+    ]
+  },
+  {
+    "version": "1.15.8",
+    "date": "2026-10-19",
+    "notes": [
+      "No longer uploads routing mode switches (the mode toggle was removed)."
+    ]
+  },
+  {
+    "version": "1.15.7",
+    "date": "2026-10-19",
+    "notes": [
+      "Compaction cost now includes the prompt-cache rebuild right after each compaction, and the session view lists every compaction with its tokens and cost."
+    ]
+  },
+  {
+    "version": "1.15.6",
+    "date": "2026-10-19",
+    "notes": [
+      "Every call is labelled with what woke its turn (you, a finished task, an idle helper, a teammate message, a system or hook message) and every subagent keeps its type, so the session view shows cost by wake source and tokens by subagent type."
+    ]
+  },
+  {
+    "version": "1.15.5",
+    "date": "2026-10-19",
+    "notes": [
+      "Session titles: a custom or Claude-made title, else the linked issue, else \"Department: <project>\", else the first prompt (only when chat upload is on)."
+    ]
+  },
+  {
+    "version": "1.15.4",
+    "date": "2026-10-19",
+    "notes": [
+      "Fewer calls land in Other: flags and wrapper arguments (timeout -k 5) no longer count as the command, ./x.mjs, .\\x.bat, node_modules/.bin/x and (node x) are recognised, npm run/exec and npx count as Scripts, test scripts as Tests, and a new System category holds tasklist, Get-Process, taskkill, wmic, reg and similar. Calls are reclassified on the next upload."
+    ]
+  },
+  {
+    "version": "1.15.3",
+    "date": "2026-10-18",
+    "notes": [
+      "The dashboard shows the plugin version you actually run: uploads sent a fixed \"1.7.0\" since 1.7.0, so every PC showed as outdated."
+    ]
+  },
+  {
+    "version": "1.15.2",
+    "date": "2026-10-18",
+    "notes": [
+      "Uploads in smaller batches (150 messages or 40 sessions at a time), so a full resend no longer fails with FUNCTION_PAYLOAD_TOO_LARGE."
+    ]
+  },
+  {
+    "version": "1.15.1",
+    "date": "2026-10-17",
+    "notes": [
+      "Large uploads are split by size so the server no longer refuses them (HTTP 413): a request over about 3.5 MB is cut in halves, and one the server still refuses is halved and retried."
+    ]
+  },
+  {
+    "version": "1.15.0",
+    "date": "2026-10-17",
+    "notes": [
+      "Uploads your Claude plan (Pro, Max 5x or Max 20x), read from the rate-limit tier name in ~/.claude.json. The dashboard uses it for the combined limit estimate across accounts. No tokens are read."
+    ]
+  },
+  {
+    "version": "1.14.0",
+    "date": "2026-10-17",
+    "notes": [
+      "Links sessions to issues and tracks departments: records the issue a delegated worker was started for (read from the full first prompt) and, from the session-manager records, each session's parent, depth, name and model. This lets the dashboard attach cost to PRs by issue and tell departments from single sessions."
+    ]
+  },
+  {
+    "version": "1.13.0",
+    "date": "2026-10-16",
+    "notes": [
+      "Uploads routing-mode switches: if ~/.claude/routing-mode.jsonl exists (lines like {\"ts\": ..., \"mode\": \"opus-only\" or \"mixed\"}), new lines are sent with the usage upload. They feed the Compare modes card on the Quality tab. A missing file is normal and sends nothing."
+    ]
+  },
+  {
+    "version": "1.12.0",
+    "date": "2026-10-16",
+    "notes": [
+      "Counts corrections: user prompts that push back on the work (\"no\", \"wrong\", \"that's not\", \"revert\", \"why did you\" ...) are counted per session. Only the number is uploaded, never the text. It feeds the corrections-per-session tile on the Quality tab. History is re-read once."
+    ]
+  },
+  {
+    "version": "1.11.0",
+    "date": "2026-10-16",
+    "notes": [
+      "Auto-compaction is now counted: each compaction is a full model call that leaves no usage in the transcript, so it is added as an estimated row (the tokens before as input, the tokens after as output) in the new category \"Compaction (estimated)\". Subagent rows whose model is \"inherit\" use the parent's real model. History is re-read once."
+    ]
+  },
+  {
+    "version": "1.10.0",
+    "date": "2026-10-16",
+    "notes": [
+      "Calls made by the model-router and session-manager mods (the log in ~/.claude/model-router/usage.jsonl, which writes no transcript) are now uploaded and priced as their own source, shown as Mod calls in the dashboard."
+    ]
+  },
+  {
+    "version": "1.9.0",
+    "date": "2026-10-15",
+    "notes": [
+      "Far fewer tokens land in \"Other\": about 33% before, about 4% now. New categories: Scripts, Setup / processes, Browser / MCP and Tool loading / questions; variable assignments are ignored, file writes count as Build, and test.sh / verify.sh scripts count as Tests. Past rows are re-classified on the next sync (rules version 3).",
+      "For rows still in Other, the plugin sends one sanitized word (the first word of the command, or the tool name; never the command text). The dashboard shows the biggest ones under Tokens by > Category > \"What is in Other\"."
+    ]
+  },
+  {
+    "version": "1.8.1",
+    "date": "2026-10-15",
+    "notes": [
+      "New /share-chats command: type it in Claude Code to turn Upload chats on (or /share-chats off to turn it off). The dashboard now points to it instead of the tracker.py path."
+    ]
+  },
+  {
+    "version": "1.8.0",
+    "date": "2026-10-15",
+    "notes": [
+      "New opt-in setting, Upload chats (off by default): when on, the plugin uploads your typed prompts, Claude's text replies and a one-line summary per tool call. Only you can read them, in the dashboard's session view. Tool results, thinking, images and file contents are never sent. Turn it on in the tray menu, with `tracker.py configure --share-chats on` or with the installer flag `--share-chats`."
+    ]
+  },
+  {
+    "version": "1.7.1",
+    "date": "2026-10-14",
+    "notes": [
+      "The uploader skips Claude Code transcripts of GitHub Actions runner jobs. CI usage is reported by the new CI source instead, so it is never counted twice or under the wrong account."
+    ]
+  },
+  {
+    "version": "1.7.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Usage and limits are now tracked per Claude account. The plugin reads which account Claude Code is logged in to (email and name, from its local config) and sends it with every upload, so two accounts on one PC, or one account on two PCs, never mix in the 5-hour and weekly limits.",
+      "The dashboard has an account selector at the top. With one account it is selected for you; with several you pick one first and the choice is remembered.",
+      "The tray tooltip, the status line and `tracker.py status` show the limits of this PC's own account, and nothing if you switched accounts and the limits are not refreshed yet. If Claude Code is not logged in, uploads are filed under \"unknown\"; nothing breaks."
+    ]
+  },
+  {
+    "version": "1.6.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Tray icon on Windows and a menu-bar icon on macOS: click it to open the dashboard already signed in, with a menu for Sync now, Pause/Resume tracking, Start at login, Check for updates and Quit. The icon shows your 5-hour limit by colour, and the tooltip shows 5h, week and when it last synced.",
+      "It is a plain Python script run from its own venv (~/.claude-token-tracker/venv), not a compiled or signed program. It starts at login (a Startup shortcut on Windows, a LaunchAgent on macOS) and has a Start Menu shortcut or ~/Applications/Claude Token Tracker.app for launching it by hand. Quit only closes the tray; tracking through Claude Code keeps working.",
+      "Pause tracking stops the hooks and the status line from uploading until you resume. Opt out of the tray with `--no-tray` at install time; if its packages cannot be installed the rest of the tracker still works."
+    ]
+  },
+  {
+    "version": "1.5.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Updates arrive faster: the plugin checks for a new version at most every 30 minutes (was 6 hours), from session start and from the status line, always in a detached process, so an open session picks it up too."
+    ]
+  },
+  {
+    "version": "1.4.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Live dashboard: usage uploads at the end of every turn (new Stop hook) and from the status line at most every 30 seconds, always in a detached process. Limits upload within 30 seconds of a change.",
+      "The dashboard checks for new uploads every 15 seconds and shows per PC when usage and limits last arrived and which plugin version it runs; outdated or silent PCs are flagged."
+    ]
+  },
+  {
+    "version": "1.3.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Calls are now classified by what they do: lookup, build, tests, git/PR, CI/deploy waiting, delegation, planning/review.",
+      "Past usage is reclassified automatically: the first sync after the update re-reads your local transcripts and rewrites the categories (or run `tracker.py reclassify`)."
+    ]
+  },
+  {
+    "version": "1.2.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Updates itself: when a session starts (at most every 6 hours) the plugin checks the server and installs a newer version in the background. It takes effect in your next session.",
+      "New `tracker.py update [--check]` command; `tracker.py status` shows the version, the last update check and whether auto-update is on.",
+      "Opt out with `--no-auto-update` at install time or `\"auto_update\": false` in config.json."
+    ]
+  },
+  {
+    "version": "1.1.0",
+    "date": "2026-10-14",
+    "notes": [
+      "Status line showing the 5-hour and weekly limit usage, chained after any status line you already have.",
+      "Limits are uploaded per Claude account (a salted hash of the account id), so PCs on the same account add up."
+    ]
+  },
+  {
+    "version": "1.0.1",
+    "date": "2026-10-14",
+    "notes": [
+      "Counts WebSearch and WebFetch calls.",
+      "Installer output no longer crashes on Windows consoles that are not UTF-8."
+    ]
+  },
+  {
+    "version": "1.0.0",
+    "date": "2026-10-14",
+    "notes": [
+      "First release: uploads token usage (counts, models, tool names; never prompts or code) when a session ends, with a catch-up when a session starts.",
+      "Installer for macOS and Windows."
+    ]
+  }
+]
