@@ -117,6 +117,7 @@ function Legend({ w, names, down }: { w: Win; names: Record<string, string>; dow
 }
 
 function WindowBlock({ w, v, now, tz }: { w: Win; v: View; now: number; tz: string }) {
+  const { viewOnly } = useDash();
   const weekly = w.name === "seven_day", tool = toolOf(v.account?.account), down = tool.countsDown;
   if (w.status === "none" || w.status === "expired" || w.pct === null) {
     return (
@@ -152,7 +153,7 @@ function WindowBlock({ w, v, now, tz }: { w: Win; v: View; now: number; tz: stri
       <Picked w={w} names={v.names} />
       <Legend w={w} names={v.names} down={down} />
       <p className="text-xs text-muted-foreground">{down ? `The % left is exact (${tool.maker}'s own number, read through ${tool.name}).` : "The % used is exact (read from Claude)."} Each person&apos;s share is an estimate (~) from their tokens at list prices.</p>
-      {weekly && live && v.account && !v.multi ? <ResetsBlock account={v.account.account} label={accountLabel(v.account)} since={w.start} now={now} tz={tz} bankable={!down} /> : null}
+      {!viewOnly && weekly && live && v.account && !v.multi ? <ResetsBlock account={v.account.account} label={accountLabel(v.account)} since={w.start} now={now} tz={tz} bankable={!down} /> : null}
     </div>
   );
 }

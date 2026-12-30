@@ -1,11 +1,13 @@
+import { viewCredential, viewForbidden } from "@/lib/auth";
 import { json } from "@/lib/errors";
 import { bearerPerson, failed, readJson } from "@/lib/route";
 import { savePower } from "@/lib/writes";
 
 export const maxDuration = 30;
 
-// The body is parsed before the key is checked (v4 SpecApi2): a bad body is 400 first.
+// Keep the legacy body-first validation for upload keys (v4 SpecApi2).
 export async function POST(req: Request) {
+  if (viewCredential(req.headers)) return viewForbidden();
   const b = await readJson(req);
   if ("response" in b) return b.response;
   const who = await bearerPerson(req);

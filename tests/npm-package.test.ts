@@ -27,11 +27,17 @@ describe("backup and restore", () => {
   afterAll(() => Promise.all([a.close(), b.close()]));
 
   it("brings back every row exactly, in place of what was there", async () => {
+    for (const db of [a, b]) {
+      await db.query("insert into view_keys (owner, key_hash) select id, 'example-hash' from people");
+      await db.query("insert into view_sessions values ('example-session', 'example-hash', now())");
+    }
     const saved = await backup(a, f("a.gz"), { owner: "bob" });
     expect(saved.rows).toBe(2601);
+    expect(gunzipSync(readFileSync(f("a.gz"))).toString()).not.toMatch(/view_keys|view_sessions|example-hash|example-session/);
     expect(await restore(b, f("a.gz"))).toMatchObject({ info: { owner: "bob" }, rows: 2601 });
     expect(await all(b)).toEqual(await all(a));
     expect((await b.query("select id from people")).rows).toEqual([{ id: "bob" }]);
+    expect((await b.query("select 1 from view_keys union all select 1 from view_sessions")).rows).toEqual([]);
   });
   it("that cannot be written ends with the reason, leaves the older file alone and frees the database", async () => {
     await a.query("insert into messages (pc, person, message_id, session_id) select 'pc2', 'bob', md5(i::text), md5((-i)::text) from generate_series(1, 6000) i");

@@ -1,10 +1,11 @@
 import { json } from "@/lib/errors";
 import { createOpenCode, OPEN_CODE_TTL_SECONDS } from "@/lib/open-code";
 import { NO_STORE, failed } from "@/lib/route";
-import { authFromBearer } from "@/lib/auth";
+import { authFromBearer, viewCredential, viewForbidden } from "@/lib/auth";
 
 // The tray sends its own key; the code seals it for one redeem.
 export async function POST(req: Request) {
+  if (viewCredential(req.headers)) return viewForbidden();
   const key = /^Bearer\s+(.+)$/i.exec(req.headers.get("authorization") ?? "")?.[1]?.trim();
   try {
     if (!key || !(await authFromBearer(req))) return json({ error: "unauthorized" }, 401);

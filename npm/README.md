@@ -40,11 +40,19 @@ python3 "$HOME/.claude-token-tracker/marketplace/plugin/scripts/tracker.py" conf
 
 On Windows run them in PowerShell, with `python` in place of `python3`.
 
+## View the dashboard on a phone
+
+If your phone already has a trusted HTTPS connection to your dashboard, open the owner’s account menu and choose **View-only access** → **Create view key**. Enter the key in the sign-in form on the phone. The dashboard shows it once. Keep it private and out of links. Creating a key leaves the network, startup and upload settings unchanged.
+
+The phone can see the owner’s usage, account details, project and computer names. It cannot read uploaded chats or prompt previews, make changes, upload, export, download backups or manage keys.
+
+Choose **Forget key** on the phone to sign out that browser. Choose **Revoke key** in the owner’s menu to end access for all browsers using it on their next request. Data already displayed can still be seen. You can then create another key.
+
 ## Backups
 
 **Keep backups private.** The built-in database backup contains usage history, project and computer names, account email addresses, sign-in key hashes and any chats you uploaded. The tracker compresses the file without encrypting it.
 
-The backup leaves out the dashboard cache, temporary sign-in codes and database schema version. It does not copy the app, settings files, the original sign-in key or the logs on your computer.
+The backup leaves out the dashboard cache, temporary sign-in codes, view keys, view sessions and database schema version. It does not copy the app, settings files, the original sign-in key or the logs on your computer.
 
 By default, backups go in `~/.claude-token-tracker/server/backups`. After a successful automatic update, the tracker keeps the newest three `before-auto-update-*` files there. You manage the other files, including manual backups and copies made before manual updates and restores.
 

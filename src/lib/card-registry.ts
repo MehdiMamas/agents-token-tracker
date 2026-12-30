@@ -64,13 +64,13 @@ export const registry: Record<string, Compute> = {
   async dashboard(person, _sp, input, now) {
     const { viewer, account } = await accountScope(person, null);
     const req = normalizeRequest(JSON.parse(input));
-    const body = await loadDashboard(req, viewer, person.id, now);
+    const body = await loadDashboard(req, viewer, person.viewOnly ? null : person.id, now);
     return { ...body, version: await pulseVersion(viewer, req.account ?? account) };
   },
   async "limit-windows"(person, sp, _i, now) {
     const { viewer, account } = await accountScope(person, sp.get("account"));
     if (isMultiAccount(account)) return { account: null, banked: 0, windows: [], current: null, resets: [] };
-    const manage = canManagePlan(viewer, person.role === "admin", account);
+    const manage = !person.viewOnly && canManagePlan(viewer, person.role === "admin", account);
     const [w, recent] = await Promise.all([limitWindows(account, now, viewer), account === UNKNOWN_ACCOUNT ? [] : recentResets(account, now)]);
     return { ...w, resets: recent.map((r) => ({ ...r, removable: manage && r.source !== "scheduled" })) }; // the card lists the last 7 days of resets, the windows use the longer list
   },
@@ -123,6 +123,7 @@ export const registry: Record<string, Compute> = {
 
 /** Recomputes one card for the warm run; false when it should be skipped. */
 export async function warmOne(card: WarmCard, now = new Date()): Promise<boolean> {
+  if (card.person.startsWith("view:")) return false; // only a live view session may recompute these
   const compute = registry[card.route] as Compute | undefined;
   const person = compute ? await personById(card.person) : null;
   if (!compute || !person) return false;

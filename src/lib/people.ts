@@ -42,7 +42,11 @@ export async function editPerson(id: string, patch: { name?: string; role?: Role
 
 export async function regenerateKey(id: string): Promise<Done | Fail> {
   const key = newKey();
-  const [row] = await query<{ id: string; name: string; role: string; scope: string; created_at: unknown; revoked_at: unknown }>("update people set key_hash = $2, revoked_at = null where id = $1 returning id, name, role, scope, created_at, revoked_at", [id, sha256Hex(key)], "main");
+  const [row] = await query<{ id: string; name: string; role: string; scope: string; created_at: unknown; revoked_at: unknown }>(
+    `with changed as (
+       update people set key_hash = $2, revoked_at = null where id = $1 returning id, name, role, scope, created_at, revoked_at
+     ), removed as (delete from view_keys where owner in (select id from changed))
+     select * from changed`, [id, sha256Hex(key)], "main");
   if (!row) return NO_SUCH;
   clearTtlCaches();
   return { ok: true, person: row, key };

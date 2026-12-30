@@ -82,7 +82,7 @@ function Rows({ title, rows, total, label, note, testid, tiered }: { tiered?: bo
 }
 
 export function SessionDrawer({ id, pc, onClose }: { id: string | null; pc?: string; onClose: () => void }) {
-  const { tz, data, account } = useDash();
+  const { tz, data, account, viewOnly } = useDash();
   const c = useCard<Session>(id ? `session/${encodeURIComponent(id)}` : "session/none", id ? data : null, account, tz, false, pc);
   const s = c.data;
   const [more, setMore] = useState(false);
@@ -143,7 +143,7 @@ export function SessionDrawer({ id, pc, onClose }: { id: string | null; pc?: str
               <Rows tiered title="Cost by model" rows={s.byModel} total={s.cost} label={(k) => modelName(modelKey(k.key))} />
               <Rows title="What started each turn" rows={s.byWake} total={s.cost} label={(k) => `${WAKE[k.key ?? ""] ?? k.key} · ${k.messages} messages`} note="Percent is the share of this session's cost." testid="wake-sources" />
               <Rows title="Cost by category" rows={s.byCategory} total={s.cost} label={(k) => CAT[k.key ?? ""] ?? k.key ?? "none"} />
-              <Chat key={JSON.stringify([s.pc, s.session_id])} id={s.session_id} pc={s.pc} />
+              {!viewOnly && <Chat key={JSON.stringify([s.pc, s.session_id])} id={s.session_id} pc={s.pc} />}
             </div>
           ) : null}
           <Dialog.Close className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-md hover:bg-muted" aria-label="Close"><X className="size-4" /><span className="sr-only">Close</span></Dialog.Close>

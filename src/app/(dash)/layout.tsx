@@ -20,13 +20,13 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
       <Suspense>
-        <DashboardProvider remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
+        <DashboardProvider viewOnly={person.viewOnly} remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
           <Header person={person} accounts={accounts ?? []} />
           <Suspense><TabNav /></Suspense>
           <AccountsGate accounts={accounts}>{children}</AccountsGate>
           <footer className="space-y-2 border-t pt-4 text-sm text-muted-foreground">
             <CostNote />
-            {isLocal() ? null : <p className="flex flex-wrap gap-x-4">
+            {isLocal() || person.viewOnly ? null : <p className="flex flex-wrap gap-x-4">
               <a className="underline underline-offset-4 hover:text-foreground" href="/api/installer">Download install.py</a>
               <a className="underline underline-offset-4 hover:text-foreground" href="/install">Install or update</a>
             </p>}

@@ -12,7 +12,7 @@ const OLD_DDL = readFileSync(new URL("./fixtures/old-schema.sql", import.meta.ur
 // Additions the v4 frames require over the old schema (table.column). None so far: the frames document the code at 53661ff.
 const ADDED_COLUMNS: string[] = [];
 // Whole tables added since: OpenAI's own daily totals of a Codex account. Its logged usage lives in the same tables as Claude's (#353).
-const ADDED_TABLES: string[] = ["codex_days"];
+const ADDED_TABLES: string[] = ["codex_days", "view_keys", "view_sessions"];
 const inAdded = (k: string) => ADDED_TABLES.some((t) => k.startsWith(`${t}.`));
 
 async function columns(db: PGlite) {
@@ -43,7 +43,7 @@ describe("ensureSchema", () => {
     const t = await db.query<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = 'public' order by 1",
     );
-    expect(t.rows).toHaveLength(24);
+    expect(t.rows).toHaveLength(26);
     expect(t.rows.map((r) => r.table_name)).toContain("schema_version");
   });
 

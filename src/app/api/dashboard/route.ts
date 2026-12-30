@@ -1,6 +1,6 @@
 import { cardJson } from "@/lib/api-cache";
 import { requirePerson } from "@/lib/auth";
-import { cachedCard } from "@/lib/card-cache";
+import { cachedCard, cardPerson } from "@/lib/card-cache";
 import { accountScope, registry } from "@/lib/card-registry";
 import { json } from "@/lib/errors";
 import { normalizeRequest } from "@/lib/filters";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
       if (version === raw.ifVersion) return json({ unchanged: true, version }, 200, NO_STORE);
     }
     const input = JSON.stringify(request), now = new Date();
-    const card = await cachedCard("dashboard", who.person.id, input, () => runHeavy(() => registry.dashboard(who.person, new URLSearchParams(), input, now)));
+    const card = await cachedCard("dashboard", cardPerson(who.person), input, () => runHeavy(() => registry.dashboard(who.person, new URLSearchParams(), input, now)));
     return cardJson(card, { cache: "no-store" });
   } catch (e) {
     return failed(e, "read failed", NO_STORE);

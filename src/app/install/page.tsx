@@ -3,7 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import changelog from "../../../plugin-changelog.json";
 import bundle from "@/generated/plugin-bundle.json";
-import { COOKIE } from "@/lib/auth";
+import { COOKIE, isViewCredential } from "@/lib/auth";
 import { isLocal } from "@/lib/local";
 import { siteOf } from "@/lib/route";
 import { InstallCommands } from "./install-commands";
@@ -18,6 +18,7 @@ const Code = ({ children }: { children: React.ReactNode }) => <code className={c
 export default async function Install() {
   if (isLocal()) redirect("/"); // the npm package installs and updates the plugin itself
   const key = decodeURIComponent((await cookies()).get(COOKIE)?.value ?? "");
+  if (isViewCredential(key)) redirect("/");
   const origin = siteOf(await headers());
   return (
     <main className="mx-auto max-w-[760px] px-4 pb-16 pt-6 leading-normal">
