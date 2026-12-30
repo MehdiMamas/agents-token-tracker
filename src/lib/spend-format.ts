@@ -7,6 +7,10 @@ export function stamp(iso: string, tz: string): string {
 export const stampLong = (iso: string, tz: string) => new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: tz }).format(new Date(iso));
 export function duration(from: string | null, to: string | null): string {
   if (!from || !to) return "-";
-  const m = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000));
+  const ms = Date.parse(to) - Date.parse(from);
+  if (!Number.isFinite(ms) || ms < 0) return "-";
+  if (ms < 1000 && ms > 0) return "<1s";
+  if (ms < 60_000) return `${Math.floor(ms / 1000)}s`;
+  const m = Math.round(ms / 60_000);
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 }
