@@ -30,17 +30,19 @@ export function TierBar({ by, fmt, thick }: { by: By; fmt: (v: number) => string
   );
 }
 
-export function TierLegend({ by, fmt }: { by: By; fmt: (v: number) => string }) {
+export function TierLegend({ by, fmt, detailed = false }: { by: By; fmt: (v: number) => string; detailed?: boolean }) {
   const rows = present(by), total = rows.reduce((s, r) => s + r.value, 0);
   if (!(total > 0)) return null;
   return (
     <ul data-testid="tier-legend" aria-label="By model" className="flex flex-col gap-0.5 text-xs text-muted-foreground">
       {rows.map((r) => (
-        <li key={r.key} className="flex min-w-0 items-center gap-1.5">
+        <li key={r.key} className={detailed ? "flex min-w-0 flex-wrap items-center gap-x-1 py-0.5" : "flex min-w-0 items-center gap-1.5"}>
           <i aria-hidden className="inline-block shrink-0 rounded-full size-2" style={{ background: modelColor(r.key) }} />
-          <span className="min-w-0 flex-1 break-words">{modelName(r.key)}</span>
-          <span className="tabular-nums text-foreground">{fmt(r.value)}</span>
-          <span className="w-8 text-right tabular-nums">{share(r.value, total)}</span>
+          <span className={detailed ? "min-w-0 flex-auto wrap-anywhere text-foreground" : "min-w-0 flex-1 break-words"}>{modelName(r.key)}</span>
+          <span className={detailed ? "ml-auto flex min-w-0 items-center gap-1 tabular-nums" : "contents tabular-nums"}>
+            <span className="wrap-anywhere text-foreground">{fmt(r.value)}</span>
+            <span className={detailed ? "min-w-7 text-right" : "w-8 text-right"}>{detailed && r.value / total < 0.005 ? "<1%" : share(r.value, total)}</span>
+          </span>
         </li>
       ))}
     </ul>

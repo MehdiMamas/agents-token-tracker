@@ -4,7 +4,7 @@ import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { TierBar, TierLegend } from "@/components/dashboard/shared";
 import { useDash } from "@/components/dashboard/state";
-import type { BreakdownRow, DashboardResponse, Totals } from "@/lib/dashboard-types";
+import type { BreakdownRow, DashboardResponse, SeriesPoint, Totals } from "@/lib/dashboard-types";
 import { compact, int, usd } from "@/lib/format";
 import { priceFor } from "@/lib/pricing";
 import { changeTone, costPerActiveHour, costPerMessage, costPerMillionSplit, costPerMillionTokens, mtokPerActiveHour, savedByRouting, tokensPerActiveHour } from "@/lib/rate";
@@ -49,14 +49,26 @@ function Tile({ title, value, sub, spark, children, hint }: { title: string; val
   );
 }
 
+/** Sum the underlying increments once, regardless of the plot's running-total setting. */
+export function ModelMix({ series }: { series: Pick<SeriesPoint, "models">[] }) {
+  const byModel: Record<string, number> = Object.create(null);
+  for (const x of series) for (const [m, v] of Object.entries(x.models ?? {})) byModel[m] = (byModel[m] ?? 0) + v.tokens;
+  if (!Object.values(byModel).some((n) => n > 0)) return null;
+  return (
+    <div className="my-1 grid min-w-0 gap-2" role="group" aria-label="Model mix">
+      <h3 className="text-xs font-medium">Model mix</h3>
+      <TierBar by={byModel} fmt={int} />
+      <TierLegend by={byModel} fmt={int} detailed />
+    </div>
+  );
+}
+
 export function KpiTiles({ d, name }: { d: DashboardResponse; name: string }) {
   const { otherTool, tool } = useDash();
   const unpriced = ((d.breakdowns as unknown as Record<string, BreakdownRow[]>).model ?? []).filter((r) => r.tokens > 0 && !priceFor(r.key)).reduce((s, r) => s + r.tokens, 0);
   const t = d.totals, p = d.prevTotals, full = d.prevFullTotals;
   const label = `vs previous ${name}${full ? ", same point" : ""}`;
   const series = d.series;
-  const byModel: Record<string, number> = {};
-  for (const x of series) for (const [m, v] of Object.entries(x.models ?? {})) byModel[m] = (byModel[m] ?? 0) + v.tokens;
   const perHour = costPerActiveHour(t), perM = costPerMillionTokens(t), perMsg = costPerMessage(t), routing = savedByRouting(t);
   const split = costPerMillionSplit(t, d.totalsByTier);
   const hrs = Math.round(t.active_minutes / 60), hit = cacheHit(t), tph = tokensPerActiveHour(t);
@@ -71,8 +83,7 @@ export function KpiTiles({ d, name }: { d: DashboardResponse; name: string }) {
   return (
     <section aria-label="Totals" className="grid grid-cols-2 gap-3 lg:grid-cols-5 [&>*:last-child]:col-span-2 lg:[&>*:last-child]:col-span-1">
       <Tile title="Tokens" value={compact(t.tokens)} sub={`${compact(t.output)} output`} spark={series.map((x) => x.totalTokens)}>
-        <TierBar by={byModel} fmt={compact} />
-        <TierLegend by={byModel} fmt={compact} />
+        <ModelMix series={series} />
         <Change cur={t.tokens} prev={p.tokens} label={label} />
         {full ? total(compact(full.tokens), "last-week-total") : null}
       </Tile>
