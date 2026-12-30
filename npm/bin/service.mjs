@@ -1,6 +1,6 @@
 // Runs the server in the background and at login, per OS, for this user only (no admin rights).
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { SERVER_DIR } from "../app/control.mjs";
@@ -49,6 +49,7 @@ import os, subprocess, time
 NODE, SERVER, LOG = ${[stableNode(), entry, logFile].map((s) => JSON.stringify(s)).join(", ")}
 FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 written = os.path.getmtime(__file__)
+os.environ["CTT_RUN"] = str(os.stat(__file__).st_mtime_ns)  # server.mjs compares it, for a stop that comes before it can answer
 while True:
     began = time.time()
     small = subprocess.call([NODE, "${FLAG}", "-e", "0"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=FLAGS) == 0
@@ -87,10 +88,18 @@ export function startService(python) {
   spawn(exe, [runner], { detached: true, stdio: "ignore", cwd: SERVER_DIR, windowsHide: true }).unref();
 }
 
-/** Until the next login: nothing starts the server again, also when it was still starting, or between two tries. */
-export function pauseService() {
-  if (process.platform === "darwin") launchctl("bootout", `${domain()}/${LABEL}`);
-  else if (existsSync(runner)) writeFileSync(runner, runnerText());
+/** In place of a stop request, for a server that runner has begun to start but that does not answer yet. */
+const PAUSED = "# stopped\n";
+/** Which start is the last one: each writes its own runner. */
+export const lastStart = () => statSync(runner, { bigint: true, throwIfNoEntry: false })?.mtimeNs;
+/** Until the next login: nothing starts the server again, also when it was still starting, or between two tries. With `since`, a start
+ *  that another command made after that one goes on: it came later. True when a server may still come up, and has to be asked again. */
+export function pauseService(since) {
+  if (process.platform === "darwin") { launchctl("bootout", `${domain()}/${LABEL}`); return false; }
+  const last = lastStart();
+  if (last === undefined || (since !== undefined && last !== since)) return false;
+  writeFileSync(runner, runnerText() + PAUSED);
+  return true;
 }
 
 /** Only the login entry and launchd's job; the server itself is asked to stop first (control.mjs). */
