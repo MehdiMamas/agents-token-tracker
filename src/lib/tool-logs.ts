@@ -3,7 +3,7 @@
 import { monthBounds } from "./account-plan";
 import { query } from "./db";
 import { BadRequest } from "./errors";
-import { normalize, upsert, type Normalized } from "./ingest";
+import { dropKnownElsewhere, normalize, upsert, type Normalized } from "./ingest";
 import { windowNameOf } from "./limit-math";
 import { accountOf, toolById, type Tool } from "./tools";
 import { int, type Obj } from "./validate";
@@ -20,19 +20,6 @@ export function normalizeLogs(person: string, body: unknown, tool: Tool): Normal
   const n = normalize(person, { ...b, limits, account: accountOf(tool, b.account), router_events: [] });
   if (n.messages.some((m) => !m.message_id.startsWith(`${tool.id}:`))) throw new BadRequest("bad message_id");
   return n;
-}
-
-/** An answer found in the logs of two devices stays with the device that sent it first; a session left with no answer of its own is dropped. */
-async function dropKnownElsewhere(n: Normalized, tool: Tool): Promise<Normalized> {
-  if (!n.messages.length) return n;
-  const rows = await query<{ id: string }>(
-    `select message_id as id from messages where message_id like '${tool.id}:%' and message_id = any($1::text[]) and pc <> $2`, [n.messages.map((m) => m.message_id), n.pc], "main");
-  if (!rows.length) return n;
-  const known = new Set(rows.map((r) => r.id));
-  const messages = n.messages.filter((m) => !known.has(m.message_id));
-  const had = new Set(n.messages.map((m) => m.session_id)), has = new Set(messages.map((m) => m.session_id));
-  const keep = (r: { session_id: string }) => has.has(r.session_id) || !had.has(r.session_id);
-  return { ...n, messages, sessions: n.sessions.filter(keep), turns: n.turns.filter(keep), chat_turns: n.chat_turns.filter(keep) };
 }
 
 export type AccountDay = { day: string; tokens: number };
@@ -54,7 +41,7 @@ export function normalizeDays(body: unknown): AccountDay[] {
 export async function ingestLogs(person: string, body: unknown, tool = toolById((body as Obj | null)?.tool)) {
   if (!tool?.prefix) throw new BadRequest("unknown tool");
   const n = normalizeLogs(person, body, tool), days = normalizeDays(body);
-  const done = await upsert(person, await dropKnownElsewhere(n, tool), { otherTool: true });
+  const done = await upsert(person, await dropKnownElsewhere(n), { otherTool: true });
   if (days.length) {
     await query(`insert into codex_days (account, day, tokens) select $1, r.day, r.tokens from jsonb_to_recordset($2::text::jsonb) as r(day date, tokens bigint)
       on conflict (account, day) do update set tokens = excluded.tokens, updated_at = now()`, [n.account, JSON.stringify(days)], "main");

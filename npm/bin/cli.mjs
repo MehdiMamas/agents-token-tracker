@@ -171,7 +171,9 @@ async function stopServer() {
 async function startServer(python) {
   const { port, databaseUrl } = settingsOrStop(), log = join(SERVER_DIR, "server.log");
   if (!existsSync(join(SERVER_DIR, "app", "server.mjs"))) throw new Stop(`The app is not installed here. Run: ${RUN}`);
-  if (!(await call("ping").catch(() => ({}))) && (await portTaken(port))) {
+  const now = await call("ping").catch(() => ({}));
+  if (now?.ready && existsSync(loginEntry)) { keepCopy(); return now; } // a new start would end what brings this one back after a crash
+  if (!now && (await portTaken(port))) {
     let free = port;
     do free = free < 65535 ? free + 1 : 1024; while (!(await portFree(free)));
     throw new Stop(`Another program uses port ${port}, so the dashboard cannot start. Give it another one: ${RUN} --port ${free}`);
@@ -216,7 +218,7 @@ async function tryBackup(python, name) {
 async function withoutServer(fn) {
   for (let i = 0; i < 20; i++) {
     await stopServer();
-    const channel = await listen(() => ({}));
+    const channel = await listen(() => ({ command: true }));
     if (!channel) continue;
     try { return fn(); } finally { await new Promise((done) => channel.close(done)); }
   }

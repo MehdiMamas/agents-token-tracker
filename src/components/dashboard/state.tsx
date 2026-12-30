@@ -55,13 +55,15 @@ export function DashboardProvider({ remembered, accounts, local = false, childre
   const [data, setData] = useState<DashboardResponse | null>(null);
   const patch = useCallback((x: Partial<Persisted>) => { savePersisted({ ...p, ...x }); for (const f of listeners) f(); }, [p]);
 
-  const { by, metric, pctWindow } = p;
+  const { metric, pctWindow } = p;
   // The past-week shift lives in memory only: storage drops it, so a reload opens on the current window while ‹ works within the session.
   // The picked limit window of a week (period) belongs to that week, so it goes the same way.
   const [mem, setMem] = useState<{ shift?: number; period?: number }>({});
   const range = useMemo<RangeState>(() => ("preset" in p.range ? { ...p.range, ...mem } : p.range), [p.range, mem]);
   const saveRange = useCallback((r: RangeState) => { setMem("preset" in r ? { ...(r.shift ? { shift: r.shift } : {}), ...(r.period !== undefined ? { period: r.period } : {}) } : {}); patch({ range: r }); }, [patch]);
-  const [back, setBack] = useState<RangeState | null>(null);
+  // A zoom is temporary. An explicit Day preference would otherwise open a one-bar day.
+  const [zoom, setZoom] = useState<{ from: RangeState; by: ByChoice } | null>(null);
+  const back = zoom?.from ?? null, by = zoom?.by ?? p.by;
   // The person filter is remembered per account: read from storage on the client only (the server snapshot is empty, so hydration matches), written when it is picked.
   const [picked, setPicked] = useState<{ account: string | null; values: string[] } | null>(null);
   const storedPerson = useSyncExternalStore(() => () => {}, () => JSON.stringify(loadPerson(account)), () => "[]");
@@ -102,8 +104,8 @@ export function DashboardProvider({ remembered, accounts, local = false, childre
   const reset = (name: string) => (Array.isArray(data?.limits) ? (data.limits as { name: string; resetsAt?: string | null }[]).find((w) => w.name === name)?.resetsAt ?? null : null);
   const weekEnd = reset("seven_day"), fiveEnd = reset("five_hour");
   const value = useMemo<Dash>(() => ({
-    range, setRange: (r) => { setBack(null); saveRange(r); }, back, zoomDay: (day) => { setBack(range); saveRange({ from: day, to: day }); }, filters, setFilters, metric, setMetric: (m) => patch({ metric: m }),
-    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
-  }), [range, back, filters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, hasClaude, patch, saveRange]);
+    range, setRange: (r) => { setZoom(null); saveRange(r); }, back, zoomDay: (day) => { setZoom({ from: range, by: "hour" }); saveRange({ from: day, to: day }); }, filters, setFilters, metric, setMetric: (m) => patch({ metric: m }),
+    pctWindow, setPctWindow: (w) => patch({ pctWindow: w }), by, setBy: (b) => zoom ? setZoom({ ...zoom, by: b }) : patch({ by: b }), facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, setStopPoll, weekEnd, fiveEnd, local, tool: toolOf(account), otherTool: toolOf(account) !== CLAUDE, hasClaude,
+  }), [range, back, zoom, filters, setFilters, metric, pctWindow, by, facets, tz, account, data, loading, error, refetch, lastAt, stopPoll, weekEnd, fiveEnd, local, hasClaude, patch, saveRange]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

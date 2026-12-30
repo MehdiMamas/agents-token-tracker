@@ -199,11 +199,17 @@ def _dump(payload):
     return json.dumps(payload, separators=(",", ":")).encode("utf-8")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """urllib hands the key on to whatever address a redirect names, so no request that carries one follows any."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise urllib.error.HTTPError(req.full_url, code, "sent on to %s, not followed; if that is your dashboard, use its address" % newurl, headers, fp)
+
+
 def open_url(req, timeout):
-    """urlopen, but a dashboard on this PC is asked directly: unlike a browser, urllib sends 127.0.0.1 through a web proxy too."""
-    if urllib.parse.urlsplit(req.full_url).hostname in ("127.0.0.1", "localhost"):
-        return urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout)
-    return urllib.request.urlopen(req, timeout=timeout)
+    """For every request with a key: follows no redirect, and asks a dashboard on this PC directly
+    (unlike a browser, urllib sends 127.0.0.1 through a web proxy too)."""
+    local = urllib.parse.urlsplit(req.full_url).hostname in ("127.0.0.1", "localhost")
+    return urllib.request.build_opener(_NoRedirect(), *([urllib.request.ProxyHandler({})] if local else [])).open(req, timeout=timeout)
 
 
 def post(cfg, payload, path="/api/ingest"):
@@ -742,7 +748,7 @@ def oauth_token(now):
 def _fetch_usage(token):
     req = urllib.request.Request(USAGE_URL, headers={"Authorization": "Bearer " + token, "anthropic-beta": "oauth-2025-04-20",
                                                      "User-Agent": "claude-token-tracker/" + CLIENT_VERSION})
-    with urllib.request.urlopen(req, timeout=15) as r:
+    with open_url(req, 15) as r:
         return json.loads(r.read().decode("utf-8"))
 
 

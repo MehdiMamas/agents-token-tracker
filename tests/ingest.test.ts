@@ -59,6 +59,23 @@ describe("/api/ingest", () => {
     expect(await count("pcs")).toBe(1);
   });
 
+  it("counts an answer once when a renamed computer sends its logs again, and takes what is new", async () => {
+    const row = (message_id: string, session_id: string) => ({ message_id, session_id, ts: "2026-01-01T00:00:00Z", model: "claude-opus-5", input_tokens: 10, output_tokens: 20 });
+    const turns = [{ session_id: "s1", turn: 1 }, { session_id: "s2", turn: 1 }];
+    await ingest(post("/api/ingest", upload({ messages: [row("m1", "s1"), row("m2", "s2")], sessions: [{ session_id: "s1" }, { session_id: "s2" }], turns })));
+    const renamed = upload({ pc: "pc-1-new", account: "b".repeat(32), messages: [row("m1", "s1"), row("m2", "s2"), row("m3", "s2")], sessions: [{ session_id: "s1" }, { session_id: "s2" }], turns });
+    for (let i = 0; i < 2; i++) expect((await ingest(post("/api/ingest", renamed))).status).toBe(200);
+    expect((await db.query("select message_id, pc from messages order by 1")).rows).toEqual([{ message_id: "m1", pc: "pc-1" }, { message_id: "m2", pc: "pc-1" }, { message_id: "m3", pc: "pc-1-new" }]);
+    for (const t of ["sessions", "turns"]) expect((await db.query(`select session_id from ${t} where pc = 'pc-1-new'`)).rows).toEqual([{ session_id: "s2" }]);
+    expect(await count("pcs")).toBe(2);
+  });
+
+  it("does not let one person's upload hold back another's", async () => {
+    await ingest(post("/api/ingest", upload()));
+    expect((await ingest(post("/api/ingest", upload({ pc: "pc-2" }), OTHER))).status).toBe(200);
+    expect(await count("messages")).toBe(2);
+  });
+
   it("keeps the larger usage snapshot of a re-seen message", async () => {
     await ingest(post("/api/ingest", upload()));
     const smaller = upload({ messages: [{ message_id: "m1", session_id: "s1", input_tokens: 1, output_tokens: 1 }] });

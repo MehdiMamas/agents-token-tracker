@@ -92,7 +92,7 @@ describe("ensureSchema", () => {
                union all select 'c ' || conrelid::regclass || ' ' || pg_get_constraintdef(oid) from pg_constraint where connamespace = 'public'::regnamespace
                order by 1`;
     // indexes added on purpose after the old schema, each for a read the budget (pnpm budget) measured
-    const added = ["messages_project", "messages_codex_id"];
+    const added = ["messages_project", "messages_id"];
     const rows = ((await db.query(q)).rows as { d: string }[]).filter((r) => !ADDED_TABLES.some((t) => r.d.startsWith(`c ${t} `) || r.d.includes(` ON public.${t} `)));
     expect(rows.filter((r) => !added.some((n) => r.d.includes(` INDEX ${n} `)))).toEqual((await old.query(q)).rows);
     expect(rows.length - added.length).toBe((await old.query(q)).rows.length);
