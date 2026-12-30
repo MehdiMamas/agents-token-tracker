@@ -2,27 +2,27 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  --background: #f5f7fb; --foreground: #141f39; --card: #fff; --card-foreground: #141f39;
-  --popover: #fff; --popover-foreground: #141f39; --primary: #151e35; --primary-foreground: #fff;
-  --secondary: #edf1f8; --secondary-foreground: #151e35; --muted: #edf1f8; --muted-foreground: #536383;
-  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #dc2626; --border: #dce4f2; --input: #dce4f2; --ring: #3a58e8;
+  --background: #f6f7fa; --foreground: #151d32; --card: #fff; --card-foreground: #151d32;
+  --popover: #fff; --popover-foreground: #151d32; --primary: #151d32; --primary-foreground: #fff;
+  --secondary: #edf1f7; --secondary-foreground: #151d32; --muted: #edf1f7; --muted-foreground: #59677d;
+  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #dc2626; --border: #e0e5ee; --input: #e0e5ee; --ring: #3a58e8;
   --grid: #e8edf7; --baseline: #c2ccdf; --bar: #98a9c5; --warn: #b45309; --crit: #dc2626;
   --tier-opus: #eb6834; --tier-opus-helper: #f5b08f; --tier-sonnet: #2a78d6; --tier-haiku: #1baf7a; --tier-fable: #6250d6; --tier-astra: #c2378f; --tier-sol: #b57a00; --tier-terra: #2f8a4c; --tier-luna: #4d7fa8; --tier-gpt: #7a6a5d; --tier-other: #8b919c;
-  --brand: #304fe0; --brand-soft: #eaf0ff; --brand-mark: #3555f4;
+  --brand: #3055e7; --brand-soft: #ebf0ff; --brand-mark: #3055e7;
   --radius: .625rem;
 }
 .dark {
-  --brand: #a0b5ff; --brand-soft: #223458; --brand-mark: #849eff;
-  --background: #0c1323; --foreground: #ecf2ff; --card: #141e32; --card-foreground: #ecf2ff;
-  --popover: #141e32; --popover-foreground: #ecf2ff; --primary: #ecf2ff; --primary-foreground: #0c1323;
-  --secondary: #202e47; --secondary-foreground: #ecf2ff; --muted: #202e47; --muted-foreground: #a8b9d6;
-  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #f87171; --border: #2a3954; --input: #2a3954; --ring: #8ba6ff;
+  --brand: #91acff; --brand-soft: #252e51; --brand-mark: #91acff;
+  --background: #10131b; --foreground: #f0f3ff; --card: #191e2b; --card-foreground: #f0f3ff;
+  --popover: #191e2b; --popover-foreground: #f0f3ff; --primary: #f0f3ff; --primary-foreground: #10131b;
+  --secondary: #272f40; --secondary-foreground: #f0f3ff; --muted: #272f40; --muted-foreground: #abb6cb;
+  --accent: var(--brand-soft); --accent-foreground: var(--brand); --destructive: #f87171; --border: #2d374c; --input: #2d374c; --ring: #8ba6ff;
   --grid: #24344c; --baseline: #394966; --bar: #7487a5; --warn: #f59e0b; --crit: #f87171;
   --tier-opus: #d95926; --tier-opus-helper: #f0a57f; --tier-sonnet: #3987e5; --tier-haiku: #199e70; --tier-fable: #9085e9; --tier-astra: #e062b0; --tier-sol: #d99a1c; --tier-terra: #4aa868; --tier-luna: #6fa3cc; --tier-gpt: #a08d7c; --tier-other: #6b7280;
 }
 @theme inline {
   --color-brand: var(--brand); --color-brand-soft: var(--brand-soft); --color-brand-mark: var(--brand-mark);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Segoe UI", system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
   --color-background: var(--background); --color-foreground: var(--foreground);
   --color-card: var(--card); --color-card-foreground: var(--card-foreground);
@@ -45,12 +45,11 @@
 
 @layer components {
   .frame {
-    width: 100%;
-    max-width: 79rem;
+    width: min(1190px, 93%);
     margin-inline: auto;
-    padding-inline: max(clamp(.875rem, 3.5vw, 2.25rem), env(safe-area-inset-left), env(safe-area-inset-right));
+    padding-inline: max(env(safe-area-inset-left), env(safe-area-inset-right));
   }
-  .page-heading { @apply text-[1.625rem] leading-tight font-bold tracking-[-.045em] sm:text-[2rem]; }
+  .page-heading { font-size: clamp(27px, 3vw, 34px); line-height: 1.2; font-weight: 650; letter-spacing: -1.3px; }
   .panel { @apply rounded-xl border bg-card text-card-foreground; }
   .panel, .dashboard :where(section, article, div).bg-card.rounded-xl {
     box-shadow: 0 2px 5px rgb(19 39 80 / 2%);
@@ -61,4 +60,34 @@
   .frame-action {
     @apply inline-flex size-10 max-[355px]:w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:size-9;
   }
+}
+
+/* On phones the arrows and filters sit next to the heading. Keep the two
+   selectors and date presets on one line without duplicating any controls. */
+@media (min-width: 370px) and (max-width: 639px) {
+  .page-controls:not(:has(.measure)) {
+    display: grid;
+    grid-template-areas: "title steps filter" "sources quick quick";
+    grid-template-columns: minmax(0, 1fr) 108px 38px;
+    gap: 14px 6px;
+  }
+  .page-controls:not(:has(.measure)) .selections,
+  .page-controls:not(:has(.measure)) .period { display: contents; }
+  .page-controls .sources { grid-area: sources; gap: 6px; }
+  .page-controls .facets { grid-area: filter; }
+  .page-controls .picker { height: 38px; padding-inline: 6px; font-size: 13px; gap: 2px; }
+  .page-controls .facets button { width: 38px; }
+  .page-controls:not(:has(.measure)) :is(.quick, .stepper) {
+    display: flex;
+    align-items: center;
+    height: 38px;
+    border-radius: 9px;
+    padding: 3px;
+    border: 1px solid var(--border);
+    background: var(--card);
+  }
+  .page-controls .quick { grid-area: quick; }
+  .page-controls .stepper { grid-area: steps; }
+  .page-controls .stepper button { width: 33px; }
+  .page-controls .stepper button svg + svg { display: none; }
 }

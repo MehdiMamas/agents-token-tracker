@@ -1,0 +1,100 @@
+.chart {
+  position: relative;
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr);
+  height: 197px;
+  margin: 29px 0 35px;
+}
+.axis, .plot { position: relative; }
+.axis span, .date {
+  position: absolute;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  transform: translateY(50%);
+  left: 0;
+  white-space: nowrap;
+}
+.plot { display: flex; }
+.rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed var(--border);
+}
+.bar {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border-radius: 4px;
+}
+.bar:hover, .bar:focus-visible, .marked { background: var(--muted); }
+.bar:focus-visible { z-index: 1; }
+.bar:disabled { background: color-mix(in srgb, var(--muted) 50%, transparent); }
+.bar > i:not(.dot) {
+  width: 68%;
+  max-width: 48px;
+  border-bottom: 1px solid var(--card);
+  border-radius: 2px;
+}
+.dense .bar > i:not(.dot) { width: 88%; border: 0; border-radius: 0; }
+.date { bottom: -21px; left: 50%; transform: translateX(-50%); }
+.line { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.line path { vector-effect: non-scaling-stroke; fill: none; stroke-width: 2; }
+.dot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  transform: translateY(50%);
+  border-radius: 50%;
+  background: var(--brand);
+}
+.dot.peakDot { border: 2px solid var(--warn); background: var(--card); }
+.tip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  pointer-events: none;
+  width: min(222px, 100%);
+  max-height: 100%;
+  overflow: hidden;
+  padding: 10px 14px;
+  background: var(--foreground);
+  color: var(--card);
+  box-shadow: 0 8px 24px #0002;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.tip i { display: inline-block; height: 8px; width: 8px; border-radius: 50%; margin-right: 6px; }
+.peak {
+  display: inline-block;
+  background: var(--brand-soft);
+  color: var(--brand);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 8px;
+  text-align: left;
+}
+.peak:hover, .settings:hover { background: var(--muted); }
+.settings { border-radius: 6px; color: var(--muted-foreground); padding: 6px; }
+.history { border-top: 1px solid var(--border); margin-top: 17px; padding-top: 14px; }
+.history .chart { height: 124px; margin-top: 18px; }
+.history select { padding: 5px; font-size: 13px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); }
+.table { max-height: 365px; overflow: auto; margin-top: 16px; }
+.table table { width: 100%; white-space: nowrap; font-size: 13px; text-align: right; }
+.table thead { position: sticky; top: 0; background: var(--card); }
+.table th { font-weight: 600; }
+.table :is(td, th) { padding: 8px; border-bottom: 1px solid var(--border); }
+.table :is(td, th):first-child { text-align: left; }
+@media (max-width: 710px) {
+  .chart { height: 161px; grid-template-columns: 37px minmax(0, 1fr); }
+  .date, .axis span { font-size: 10px; }
+  .title small { font-size: 11px; }
+  .tip { font-size: 12px; padding: 8px; }
+}
+@media (max-width: 365px) {
+  .title small { display: none; }
+}

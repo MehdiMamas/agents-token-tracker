@@ -24,12 +24,14 @@ export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]
   if (pick.kind === "none") return null;
   const one = accounts.find((a) => a.account === pick.account)!;
   const label = isClaudeAccount(one.account) && (one.email || one.displayName) ? `${toolOf(one.account).short} · ${accountTitle(one)}` : accountTitle(one);
+  const tool = toolOf(one.account);
+  const short = accounts.filter((a) => toolOf(a.account) === tool).length === 1 ? tool.short : accountLabel(one);
   const groups = TOOLS.map((t) => [`${t.short} accounts`, accounts.filter((a) => toolOf(a.account) === t)] as const);
 
   // The choice is remembered in a cookie (for the server) and goes in the address (?accounts=, which wins over the cookie).
   function choose(account: string) {
     remember(account);
-    const q = new URLSearchParams(params.toString()); q.set("accounts", account);
+    const q = new URLSearchParams(params.toString()); q.set("accounts", account); q.delete("bucket");
     router.replace(`${path}?${q}`, { scroll: false });
   }
   return (
@@ -37,7 +39,8 @@ export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]
       <Menu>
         <MenuTrigger asChild>
           <button type="button" aria-label="Choose account" data-testid="account-switch" title={[label, planText(one)].filter(Boolean).join(" · ")} className="picker w-full justify-between sm:max-w-52">
-            <span className="truncate" data-testid="account-email">{label}</span>
+            <span className="hidden truncate min-[540px]:inline" data-testid="account-email">{label}</span>
+            <span className="truncate min-[540px]:hidden">{short}</span>
             <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" />
           </button>
         </MenuTrigger>

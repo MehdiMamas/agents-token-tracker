@@ -1,4 +1,5 @@
 // Shapes shared by the dashboard route, SQL and screens (v4 HelperBranches13, "dashboard-types.ts").
+import type { AccountInfo } from "./accounts-shared";
 import type { TIERS } from "./session-view";
 
 export const FACETS = ["person", "pc", "project", "category", "model", "kind"] as const;
@@ -7,7 +8,7 @@ export type FilterState = Record<Facet, string[]>;
 export const NO_PROJECT = "(no project)";
 
 export type Tier = (typeof TIERS)[number];
-export type RangePreset = "1" | "7" | "30" | "90" | "365" | "week" | "5h";
+export type RangePreset = "1" | "7" | "14" | "30" | "90" | "365" | "week" | "5h";
 // shift is for week and 5h; period is for week (0 = before the first reset, k = after reset k, absent = whole week).
 export type RangeState = { preset: RangePreset; shift?: number; period?: number } | { from: string; to: string };
 export type ByChoice = "auto" | "hour" | "day";
@@ -64,6 +65,14 @@ export type SessionDetail = {
 
 export type LimitReading = { t: string; name: string; used: number; peak: number; capturedAt: string; resetsAt: string };
 
+type DashboardSession = Omit<SessionRow, "id" | "last"> & { session_id: string; last_active: string | null; models: string[] };
+
+export type DashboardWindow = {
+  name: string; label: string; status: "none" | "expired" | "live" | "ended";
+  pct: number | null; start: string | null; resetsAt: string | null; capturedAt: string | null;
+};
+export type PastWindow = { start: string; resetsAt: string; usedPct: number; capturedAt: string; peak: number; early?: boolean };
+
 export type DashboardResponse = {
   /** Single account only. null for ranges longer than a week, [] for no observations. */
   limitReadings?: LimitReading[] | null;
@@ -72,10 +81,12 @@ export type DashboardResponse = {
   prevRange: { from: string; to: string };
   totals: Totals; totalsByTier: TierRow[]; prevTotals: Totals; series: SeriesPoint[];
   breakdowns: Record<"person" | "pc" | "project" | "category" | "model" | "kind", BreakdownRow[]>;
-  otherDrivers: OtherDriver[]; wakeSources: WakeRow[]; sessions: { top: SessionRow[]; latest: SessionRow[] };
-  facets: Facets; account: string | null; limits: unknown; limitPast: unknown; limitHistory: unknown; pcs: PcStatus[];
+  otherDrivers: OtherDriver[]; wakeSources: WakeRow[]; sessions: { top: DashboardSession[]; latest: DashboardSession[] };
+  facets: Facets; account: (AccountInfo & { plan?: string | null; organization?: string | null }) | null;
+  limits: DashboardWindow[]; limitPast: Record<string, DashboardWindow | null>;
+  limitHistory: { weeks: PastWindow[]; fiveHour: PastWindow[] }; pcs: PcStatus[];
   names: Record<string, string>; pluginVersion: string | null; generatedAt: string;
-  prevFullRange?: { from: string; to: string }; prevFullTotals?: Totals; resetPeriods?: unknown; multi?: unknown; pcUsage?: unknown;
+  prevFullRange?: { from: string; to: string }; prevFullTotals?: Totals; resetPeriods?: unknown; multi?: unknown; pcUsage?: { pc: string; tokens: number; active_minutes: number }[];
   accountDays?: { days: { day: string; tokens: number; logged: number }[]; since: string | null };
   percent?: { window: PctWindow; usdPer100: number | null; total: number | null; byTier: Partial<Record<Tier, number>> };
 };

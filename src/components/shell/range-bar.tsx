@@ -1,5 +1,6 @@
 "use client";
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useDash } from "@/components/dashboard/state";
 import { Button } from "@/components/ui/button";
@@ -12,10 +13,11 @@ import { boundLabel, rangeZone } from "@/lib/range-pick";
 import { RangePicker } from "./range-picker";
 
 const QUICK: { id: RangePreset; label: string; short: string }[] = [
-  { id: "1", label: "Today", short: "Today" }, { id: "7", label: "7 days", short: "7D" },
+  { id: "7", label: "7 days", short: "7D" }, { id: "14", label: "14 days", short: "14D" },
   { id: "30", label: "30 days", short: "30D" }, { id: "week", label: "Week window", short: "Week" },
 ];
 const MORE: { id: RangePreset; label: string; short: string }[] = [
+  { id: "1", label: "Today", short: "Today" },
   { id: "5h", label: "5-hour window", short: "5h" }, { id: "90", label: "90 days", short: "90D" }, { id: "365", label: "1 year", short: "1Y" },
 ];
 const WIDE = "(min-width: 640px)";
@@ -44,39 +46,43 @@ export function RangeBar() {
   const shift = (dir: 1 | -1) => setRange(shiftRange(range, dir, new Date(), "preset" in range && range.preset === "5h" ? fiveEnd : weekEnd, tz));
   const more = MORE.find((p) => p.id === preset);
   const stepClass = "flex h-full w-9 max-[355px]:w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-35 sm:w-8";
-  const segment = "flex h-full min-w-0 flex-auto items-center justify-center rounded-md px-1 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:flex-none sm:px-2.5";
+  const segment = "flex h-full min-w-0 flex-auto items-center justify-center rounded-md px-1 text-xs font-medium whitespace-nowrap text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-pressed:bg-primary aria-pressed:text-primary-foreground sm:flex-none sm:px-2.5 sm:text-[.8125rem]";
   return (
-    <div role="group" aria-label="Date range" className="flex h-11 w-full items-center gap-0.5 rounded-lg border bg-card p-[3px] sm:h-10 sm:w-auto">
-      <button type="button" className={stepClass} data-testid="range-prev" disabled={!arrows.previous} aria-label={`Previous ${step}`} title={`Previous ${step}`} onClick={() => shift(-1)}><ChevronLeft className="size-4" /></button>
-      {QUICK.map((p) => (
-        <button key={p.id} type="button" aria-pressed={preset === p.id} aria-label={p.label} title={p.label} className={segment}
-          onClick={() => setRange({ preset: p.id })}>
-          {p.short}{p.id === "week" && <span className="hidden min-[380px]:inline">&nbsp;window</span>}
-        </button>
-      ))}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverAnchor asChild>
-          <span className="flex h-full shrink-0">
-            <Menu>
-              <MenuTrigger asChild>
-                <button type="button" aria-label="More ranges" title={custom ? customLabel(range, tz) : more?.label ?? "More ranges"} aria-pressed={custom || !!more} className={`${segment} flex-none gap-0.5`}>
-                  {custom ? <CalendarDays className="size-4" /> : more?.short ?? "More"}
-                  <ChevronDown className="size-3.5" />
-                </button>
-              </MenuTrigger>
-              <MenuContent className="w-48" onCloseAutoFocus={(e) => { if (open) e.preventDefault(); }}>
-                <MenuRadioGroup value={preset} onValueChange={(v) => setRange({ preset: v as RangePreset })}>
-                  {MORE.map((p) => <MenuRadioItem key={p.id} className="min-h-10" value={p.id}>{p.label}</MenuRadioItem>)}
-                </MenuRadioGroup>
-                <MenuSeparator />
-                <MenuItem className="min-h-10" onSelect={() => setTimeout(() => setOpen(true), 0)}><CalendarDays />Custom range</MenuItem>
-              </MenuContent>
-            </Menu>
-          </span>
-        </PopoverAnchor>
-        <PopoverContent className="w-auto max-w-[calc(100vw-1rem)]"><RangePicker range={range} tz={tz} wide={wide} onApply={(r) => { setRange(r); setOpen(false); }} /></PopoverContent>
-      </Popover>
-      <button type="button" className={stepClass} data-testid="range-next" disabled={!arrows.next} aria-label={`Next ${step}`} title={`Next ${step}`} onClick={() => shift(1)}><ChevronRight className="size-4" /></button>
+    <div role="group" aria-label="Date range" className="period flex h-11 w-full items-center gap-0.5 rounded-lg border bg-card p-[3px] sm:h-10 sm:w-auto">
+      <div className="quick contents">
+        {QUICK.map((p) => (
+          <button key={p.id} type="button" aria-pressed={preset === p.id} aria-label={p.label} title={p.label} className={segment}
+            onClick={() => setRange({ preset: p.id })}>
+            {p.short}{p.id === "week" && <span className="hidden sm:inline">&nbsp;window</span>}
+          </button>
+        ))}
+      </div>
+      <div className="stepper contents">
+        <button type="button" className={stepClass} data-testid="range-prev" disabled={!arrows.previous} aria-label={`Previous ${step}`} title={`Previous ${step}`} onClick={() => shift(-1)}><ChevronLeft className="size-4" /></button>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverAnchor asChild>
+            <span className="flex h-full shrink-0">
+              <Menu>
+                <MenuTrigger asChild>
+                  <button type="button" aria-label="More ranges" title={custom ? customLabel(range, tz) : more?.label ?? "More ranges"} aria-pressed={custom || !!more} className={`${segment} flex-none gap-0.5`}>
+                    {custom || !more ? <CalendarDays className="size-4" /> : more.short}
+                    <ChevronDown className="size-3.5" />
+                  </button>
+                </MenuTrigger>
+                <MenuContent className="w-48" onCloseAutoFocus={(e) => { if (open) e.preventDefault(); }}>
+                  <MenuRadioGroup value={preset} onValueChange={(v) => setRange({ preset: v as RangePreset })}>
+                    {MORE.map((p) => <MenuRadioItem key={p.id} className="min-h-10" value={p.id}>{p.label}</MenuRadioItem>)}
+                  </MenuRadioGroup>
+                  <MenuSeparator />
+                  <MenuItem className="min-h-10" onSelect={() => setTimeout(() => setOpen(true), 0)}><CalendarDays />Custom range</MenuItem>
+                </MenuContent>
+              </Menu>
+            </span>
+          </PopoverAnchor>
+          <PopoverContent className="w-auto max-w-[calc(100vw-1rem)]"><RangePicker range={range} tz={tz} wide={wide} onApply={(r) => { setRange(r); setOpen(false); }} /></PopoverContent>
+        </Popover>
+        <button type="button" className={stepClass} data-testid="range-next" disabled={!arrows.next} aria-label={`Next ${step}`} title={`Next ${step}`} onClick={() => shift(1)}><ChevronRight className="size-4" /></button>
+      </div>
     </div>
   );
 }
@@ -93,8 +99,10 @@ export function BackButton() {
   return <Button variant="outline" size="sm" className="min-h-11 max-w-full self-start gap-1.5 px-2.5 whitespace-normal sm:min-h-8" onClick={() => setRange(back)}><ArrowLeft aria-hidden />Back to {backName(back)}</Button>;
 }
 
-export function MeasureBar() {
+export function MeasureBar({ header = false }: { header?: boolean }) {
+  const page = usePathname();
   const { metric, setMetric, pctWindow, setPctWindow, data } = useDash();
+  if (header && page === "/") return null;
   // Hidden when no selected account has a 5-hour limit (Ultra): the % view is weekly only.
   const acc = data as { account?: PlanSource; multi?: { accounts: PlanSource[] } } | null;
   const showWindow = showPctWindow(acc?.account, acc?.multi?.accounts);
@@ -102,7 +110,7 @@ export function MeasureBar() {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button type="button" aria-label={`Measure, ${name}`} className="picker">
+        <button type="button" aria-label={`Measure, ${name}`} className="measure picker">
           {name}<ChevronDown className="size-3.5 text-muted-foreground" />
         </button>
       </MenuTrigger>

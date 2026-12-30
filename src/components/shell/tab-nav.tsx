@@ -7,7 +7,9 @@ import { TABS, currentTab, tabHref } from "@/lib/tabs";
 
 export function TabNav() {
   const active = currentTab(usePathname());
-  const search = useSearchParams().toString();
+  const params = new URLSearchParams(useSearchParams().toString());
+  params.delete("bucket"); // A bar scopes just the History drill-down.
+  const search = params.toString();
   return (
     <nav aria-label="Sections" data-testid="tab-nav" className="order-last w-full pb-2 lg:order-none lg:w-auto lg:pb-0">
       <ul className="flex justify-between gap-1 sm:justify-start">
@@ -31,7 +33,7 @@ export function PageTitle() {
   return (
     <div className="min-w-0">
       <h1 className="page-heading">{tab.title}</h1>
-      <div className="mt-1 flex min-h-5 flex-wrap items-center gap-2 text-[.8125rem] text-muted-foreground">
+      <div className="mt-[5px] flex min-h-5 flex-wrap items-center gap-2 text-[.8125rem] text-muted-foreground">
         {data && <span data-testid="range-caption">{rangeCaption(data.range)}</span>}
         {viewOnly && <span className="rounded-md bg-brand-soft px-2 py-1 text-xs font-medium text-brand">View only</span>}
       </div>

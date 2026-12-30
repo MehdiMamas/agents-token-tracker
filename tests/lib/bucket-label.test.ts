@@ -1,7 +1,8 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { BucketLabel, displayRows } from "../../src/components/dashboard/main-chart";
+import { BucketLabel } from "@/components/usage/chart";
+import { displayRows } from "@/components/usage/series";
 
 const render = (t: string, onZoom?: (day: string) => void) =>
   renderToStaticMarkup(createElement(BucketLabel, { t, tz: "UTC", onZoom }));

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { query } from "@/lib/db";
-import { loadSessionPage } from "@/lib/stats";
+import { loadSessionPage, loadSessions } from "@/lib/stats";
 import { CODEX } from "@/lib/tools";
 import { freshDb, msg } from "./helpers-seed";
 
@@ -33,6 +33,12 @@ it("matches a model or secondary project without losing other tokens or includin
   await msg({ ...base, id: "private", person: "other", sid: "private", project: "Hidden" });
   const f = { ...range, account: "visible", filters: { pc: ["Notebook"] },
     viewer: { id: "demo", mode: "own" as const, accounts: ["visible"], unknown: {} } };
+  const masked = await loadSessions({ ...f, filters: {} }, "latest");
+  expect(masked.find((s) => s.person === "unknown")).toMatchObject({ models: [], pc: "Unknown PC" });
+  const recent = await loadSessions(f, "latest");
+  expect(recent.find((s) => s.id === "root")).toMatchObject({
+    models: ["claude-opus-5-5", "claude-sonnet-4-6"], tokens: 300, cost: 3,
+  });
   for (const term of ["   ", "Orbit", "book", "%_", "Sonnet 4.6", "claude-sonnet-4-6"]) {
     const page = await loadSessionPage(f, term, 0);
     expect(page).toEqual({ total: 1, rows: [{

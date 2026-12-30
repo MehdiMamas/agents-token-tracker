@@ -1,13 +1,14 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ModelMix } from "@/components/dashboard/kpi-tiles";
+import { ModelMix } from "@/components/usage/summary";
+import { CODEX } from "@/lib/tools";
 import { modelColor, NO_MODEL } from "@/lib/model-names";
 
 const count = (tokens: number) => ({ tokens, cost: 0 });
 
 it("adds raw token increments by exact model, including unpriced and unnamed usage", () => {
-  const html = renderToStaticMarkup(createElement(ModelMix, { series: [
+  const html = renderToStaticMarkup(createElement(ModelMix, { tool: CODEX, series: [
     { models: { "gpt-6.3-astra": count(1_000_000), "gpt-6.2-astra": count(100_000) } },
     { models: { "gpt-6.3-astra": count(123), [NO_MODEL]: count(1) } },
   ] }));
@@ -17,7 +18,7 @@ it("adds raw token increments by exact model, including unpriced and unnamed usa
 });
 
 it("keeps billions compact with the exact count on hover and for screen readers", () => {
-  const html = renderToStaticMarkup(createElement(ModelMix, { series: [
+  const html = renderToStaticMarkup(createElement(ModelMix, { tool: CODEX, series: [
     { models: { "claude-opus-5-5": count(1_234_567_890), "claude-haiku-4-5": count(1000) } },
   ] }));
   expect(html).toContain("Model mix");
@@ -29,6 +30,6 @@ it("keeps billions compact with the exact count on hover and for screen readers"
   expect(html).toContain(">&lt;1%</span>");
 });
 
-it("omits a mix with no tokens", () => {
-  expect(renderToStaticMarkup(createElement(ModelMix, { series: [{}, { models: { a: count(0) } }] }))).toBe("");
+it("shows an empty state with no tokens", () => {
+  expect(renderToStaticMarkup(createElement(ModelMix, { tool: CODEX, series: [{}, { models: { a: count(0) } }] }))).toContain("No tokens in this range.");
 });

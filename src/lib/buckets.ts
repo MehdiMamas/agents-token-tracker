@@ -11,7 +11,8 @@ export function isBound(v: unknown): v is string {
   if (typeof v !== "string") return false;
   const m = BOUND.exec(v);
   if (!m || (m[2] !== undefined && Number(m[2]) > 23)) return false;
-  return new Date(`${m[1]}T00:00:00Z`).toISOString().slice(0, 10) === m[1];
+  const date = new Date(`${m[1]}T00:00:00Z`);
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === m[1];
 }
 export function boundStart(from: string, tz = "UTC"): number {
   const [, day, hh] = parts(from);
@@ -22,6 +23,20 @@ export function boundEnd(to: string, tz = "UTC"): number {
   return hh !== undefined ? Date.parse(`${day}T${hh}:00:00Z`) : zonedMidnight(addDays(day, 1), tz);
 }
 export const rangeIso = (from: string, to: string, tz = "UTC"): [string, string] => [new Date(boundStart(from, tz)).toISOString(), new Date(boundEnd(to, tz)).toISOString()];
+/** Intersect a calendar day or UTC hour with the selected range. The first
+ * and last bars of a provider week can cover just part of a local day. */
+export function sessionBounds(from: string, to: string, tz: string, bucket?: unknown): [string, string] | null {
+  if (bucket === undefined) return rangeIso(from, to, tz);
+  if (typeof bucket !== "string") return null;
+  const hour = /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(bucket);
+  const key = hour ? bucket.slice(0, 13) : bucket;
+  if ((!hour && key.length !== 10) || !isBound(key)) return null;
+  const start = boundStart(key, tz);
+  const a = Math.max(boundStart(from, tz), start);
+  const b = Math.min(boundEnd(to, tz), hour ? start + H : boundEnd(key, tz));
+  return a < b ? [new Date(a).toISOString(), new Date(b).toISOString()] : null;
+}
+
 /** Same start, end + 1 h: a reset can land up to 30 min after the rounded range end. */
 export const fiveHourHistoryIso = (from: string, to: string, tz = "UTC"): [string, string] => [new Date(boundStart(from, tz)).toISOString(), new Date(boundEnd(to, tz) + H).toISOString()];
 export const spanHours = (from: string, to: string, tz = "UTC") => Math.round((boundEnd(to, tz) - boundStart(from, tz)) / H);

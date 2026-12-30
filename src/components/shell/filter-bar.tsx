@@ -65,15 +65,31 @@ function Groups() {
   });
 }
 
+/** Short path to one device. The filter popover still supports arbitrary subsets. */
+export function DevicePicker() {
+  const { facets, filters, setFilters } = useDash();
+  const options = [...new Set([...(facets?.pc.map((o) => o.value) ?? []), ...filters.pc])];
+  const many = filters.pc.length > 1;
+  return (
+    <select className="picker max-w-36 flex-1 truncate px-2 max-[550px]:text-[.8125rem] sm:flex-none"
+      aria-label="Device" value={many ? "group" : filters.pc.length ? "pc:" + filters.pc[0] : ""}
+      onChange={(e) => setFilters({ ...filters, pc: e.target.value ? [e.target.value.slice(3)] : [] })}>
+      <option value="">All devices</option>
+      {many && <option disabled value="group">{filters.pc.length} devices</option>}
+      {options.map((pc) => <option key={pc} value={"pc:" + pc}>{pc}</option>)}
+    </select>
+  );
+}
+
 export function FilterButton() {
   const { filters } = useDash();
   const n = FACETS.reduce((s, f) => s + filters[f].length, 0);
   return (
-    <div className="shrink-0">
+    <div className="facets shrink-0">
       <Popover>
         <PopoverTrigger asChild>
-          <button type="button" aria-label="Filter" className="picker">
-            <ListFilter className="size-4" aria-hidden /><span className="hidden sm:inline">Filter</span>
+          <button type="button" aria-label="Filter" title="Filter by person, device, project, model and more" className="picker px-2.5">
+            <ListFilter className="size-4" aria-hidden /><span className="sr-only">Filter</span>
             {n > 0 ? <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">{n}</span> : null}
           </button>
         </PopoverTrigger>
