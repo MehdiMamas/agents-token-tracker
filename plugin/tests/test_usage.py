@@ -29,7 +29,7 @@ class UsagePoll(unittest.TestCase):
             mock.patch.object(tracker, "LIMITS_PATH", os.path.join(self.dir, "limits.json")),
             mock.patch.object(tracker, "claude_dir", lambda: self.claude),
             mock.patch.object(tracker, "load_config", lambda: {"endpoint": "https://x.invalid", "key": "k", "pc_name": "pc"}),
-            mock.patch.object(tracker, "account_hash", lambda paths=None: "acct"),
+            mock.patch.object(tracker, "read_account", lambda paths=None: {"hash": "acct"}),
         ]
         for p in self.patches:
             p.start()
@@ -88,8 +88,7 @@ class UsagePoll(unittest.TestCase):
         self.creds((NOW + 7200) * 1000)
         cfg, sent = tracker.load_config(), []
         both = dict(BODY, five_hour={"utilization": 12, "resets_at": "2026-12-06T21:00:00Z"})
-        with mock.patch.object(tracker, "read_account", return_value={"hash": "acct"}), \
-                mock.patch.object(tracker, "_fetch_usage", side_effect=[both, BODY, OSError("unavailable"), {}, {"seven_day": dict(BODY["seven_day"], utilization=True)}]), \
+        with mock.patch.object(tracker, "_fetch_usage", side_effect=[both, BODY, OSError("unavailable"), {}, {"seven_day": dict(BODY["seven_day"], utilization=True)}]), \
                 mock.patch.object(tracker, "post", side_effect=lambda _c, payload: sent.append(payload)), \
                 mock.patch.object(tracker.time, "time", return_value=NOW) as clock:
             self.assertEqual(tracker.push_limits(cfg), 2)
@@ -102,6 +101,22 @@ class UsagePoll(unittest.TestCase):
                 clock.return_value = NOW + offset
                 self.assertEqual(tracker.push_limits(cfg), 0)
             self.assertEqual(len(sent), 2)
+
+    def test_recheck_matches_the_uploaded_percentage_even_after_rounding(self):
+        self.creds((NOW + 7200) * 1000)
+        cfg, sent = tracker.load_config(), []
+        readings = [dict(BODY, seven_day=dict(BODY["seven_day"], utilization=p)) for p in (9.31, 9.33, 9.39, 9.41)]
+        with mock.patch.object(tracker, "_fetch_usage", side_effect=readings), \
+                mock.patch.object(tracker, "post", side_effect=lambda _c, payload: sent.append(payload)), \
+                mock.patch.object(tracker.time, "time", return_value=NOW) as clock:
+            for offset in (0, 600, 1200, 1800):
+                clock.return_value = NOW + offset
+                self.assertEqual(tracker.push_limits(cfg), 1)
+        for i, pct in ((0, 9.31), (2, 9.39)):
+            row = sent[i]["limits"][0]
+            self.assertEqual(row["used_pct"], pct)
+            self.assertEqual(sent[i + 1]["limit_checks"], [dict(row, captured_at=int(NOW + (i + 1) * 600))])
+        self.assertEqual(self.limits()["windows"]["seven_day"]["used_pct"], 9.41)
 
     def test_offline_retry_uses_the_check_time_and_never_the_upload_time(self):
         self.creds((NOW + 7200) * 1000)
@@ -117,6 +132,19 @@ class UsagePoll(unittest.TestCase):
             self.assertEqual(post.call_args.args[1]["limit_checks"][0]["captured_at"], int(NOW + 600))
             clock.return_value = NOW + 1100
             self.assertEqual(tracker.push_limits(cfg), 0)
+
+    def test_upload_finishing_after_an_account_switch_cannot_save_its_percentage(self):
+        self.creds((NOW + 3600) * 1000)
+        switched = {"account": "other", "windows": {}}
+
+        def switch(_cfg, _payload):
+            tracker.save_json(tracker.LIMITS_PATH, switched)
+
+        with mock.patch.object(tracker, "_fetch_usage", self.fetch), \
+                mock.patch.object(tracker, "post", side_effect=switch), \
+                mock.patch.object(tracker.time, "time", return_value=NOW):
+            self.assertEqual(tracker.push_limits(tracker.load_config()), 1)
+        self.assertEqual(self.limits(), switched)
 
     def test_account_switch_during_a_poll_discards_the_response(self):
         self.creds((NOW + 3600) * 1000)

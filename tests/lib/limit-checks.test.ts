@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { cachedCard, cardKey, isFresh } from "@/lib/card-cache";
 import { loadCalibrations } from "@/lib/dashboard-data";
 import { wireWindow } from "@/lib/dashboard-wire";
@@ -72,15 +72,25 @@ it("requires the same account, uploader, device, window, percentage and reset, e
   expect(await query("select count(*)::int n from limit_snapshots where checked_at is not null")).toEqual([{ n: 1 }]);
 });
 
-it("includes the latest check on the next live poll instead of serving the last poll twice", async () => {
+it("returns the stored answer while a slow recompute runs and serves the new check on reread", async () => {
   await freshDb();
   for (const route of ["dashboard", "machine-tools"]) {
     const key = cardKey(route, "demo", "");
     await query(`insert into card_cache (key, route, person, input, body, computed_at, read_at)
       values ($1, $2, 'demo', '', '{}', now() - interval '5 minutes', now())`, [key, route]);
-    const card = await cachedCard(route, "demo", "", async () => ({ checkedAt: iso(190) }));
-    expect(card.stale).toBe(false);
-    expect(JSON.parse(card.body)).toEqual({ checkedAt: iso(190) });
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    const read = () => cachedCard(route, "demo", "", async () => {
+      await blocked;
+      return { checkedAt: iso(190) };
+    });
+    expect(await read()).toEqual({ body: "{}", stale: true });
+    release();
+    await vi.waitFor(async () => {
+      const card = await read();
+      expect(card.stale).toBe(false);
+      expect(JSON.parse(card.body)).toEqual({ checkedAt: iso(190) });
+    });
   }
 });
 

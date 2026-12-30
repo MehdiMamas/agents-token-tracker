@@ -184,13 +184,7 @@ async function load(route: string, person: string, input: string, compute: Compu
   const now = Date.now();
   if (isFresh(route, input, row.computed_ms, now)) return { body: row.body, stale: false };
   if (now - row.computed_ms >= STALE_MAX_MS) return computeOrWait(route, person, input, compute, row.computed_ms);
-  if (await claim(key)) {
-    // These pages poll every five minutes. Serving the previous poll first would add another full interval.
-    if (route === "dashboard" || route === "machine-tools") {
-      try { return { body: (await refreshCard(route, person, input, compute)).body, stale: false }; }
-      catch (e) { console.error("live card refresh failed", e instanceof Error ? e.message : e); }
-    } else background(() => refreshCard(route, person, input, compute));
-  }
+  if (await claim(key)) background(() => refreshCard(route, person, input, compute));
   return { body: row.body, stale: true };
 }
 

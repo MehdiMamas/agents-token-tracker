@@ -160,11 +160,14 @@ def merge_snapshot(old, fresh, now, pc, account=None):
     """The old snapshot minus expired windows (or another account's), plus the fresh readings."""
     snap = dict(old) if isinstance(old, dict) else {}
     if snap.get("account") != account:
-        for k in ("windows", "captured_at", "uploaded_sig", "checks_pushed_at"):
+        for k in ("windows", "captured_at", "uploaded_sig", "uploaded_pct", "checks_pushed_at"):
             snap.pop(k, None)
     kept = snap.get("windows")
     kept = kept if isinstance(kept, dict) else {}
     windows = {k: w for k, w in kept.items() if isinstance(w, dict) and w.get("resets_at") and w["resets_at"] > now}
+    # Older snapshots kept just a signature. Preserve the matching values before a new read replaces them.
+    if "uploaded_pct" not in snap and snap.get("uploaded_sig") and windows_sig(windows) == snap["uploaded_sig"]:
+        snap["uploaded_pct"] = {k: w.get("used_pct") for k, w in windows.items()}
     for k, w in fresh.items():
         windows[k] = dict(w, captured_at=int(now))
     if fresh:
@@ -186,7 +189,10 @@ def limit_checks(snap, now):
     windows = snap.get("windows") or {}
     if not snap.get("account") or now - last < CHECK_EVERY or windows_sig(windows) != snap.get("uploaded_sig"):
         return []
-    return [{"window": name, "used_pct": w["used_pct"], "resets_at": w["resets_at"], "captured_at": w["captured_at"]}
+    # The signature rounds to tenths, but the server matches the original sample exactly.
+    uploaded = snap.get("uploaded_pct") or {}
+    return [{"window": name, "used_pct": uploaded.get(name, w["used_pct"]),
+             "resets_at": w["resets_at"], "captured_at": w["captured_at"]}
             for name, w in windows.items() if name in ("five_hour", "seven_day")
             and last < (w.get("captured_at") or 0) <= now < w["resets_at"]]
 

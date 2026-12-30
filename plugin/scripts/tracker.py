@@ -868,12 +868,16 @@ def push_limits(cfg):
     if not rows:
         return queued + push_limit_checks(cfg)
     try:
-        post(cfg, dict(base_payload(cfg, load_rules().version), limits=rows))
+        payload = dict(base_payload(cfg, load_rules().version), limits=rows)
+        post(cfg, payload)
     except RuntimeError:
         queue_limits(cfg, rows)
         raise
     snap = load_json(LIMITS_PATH, {})
+    if snap.get("account") != payload.get("account"):  # switched during the request
+        return queued + len(rows)
     snap["uploaded_sig"] = signature
+    snap["uploaded_pct"] = {r["window"]: r["used_pct"] for r in rows}
     snap["limits_pushed_at"] = time.time()
     save_json(LIMITS_PATH, snap)
     return queued + len(rows)

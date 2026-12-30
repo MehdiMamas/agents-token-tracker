@@ -8,6 +8,7 @@ import { restoreSelection, saveSelection, selectionKey, storedSelection } from "
 import { chooseAccount, normalizeAccountSpec } from "@/lib/accounts-shared";
 import { CLAUDE, isClaudeAccount, type Tool, toolOf } from "@/lib/tools";
 import { normalizeTz } from "@/lib/tz";
+import { readReport } from "@/lib/use-report";
 
 type Dash = {
   range: RangeState; setRange: (r: RangeState) => void;
@@ -111,20 +112,19 @@ export function DashboardProvider({ viewer, remembered, accounts, local = false,
   useEffect(() => {
     if (!hydrated) return;
     const ac = new AbortController();
-    fetch("/api/dashboard", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body })
-      .then(async (r) => {
-        if (r.ok) return r.json();
-        if (!ac.signal.aborted && (r.status === 401 || r.status === 403)) setResult(null);
-        throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`);
-      })
-      .then((d: DashboardResponse | { unchanged: true } | null) => {
-        if (ac.signal.aborted) return;
+    void readReport<DashboardResponse | { unchanged: true } | null>("/api/dashboard", body, ac.signal,
+      (d, followUp) => {
         setError(null);
-        setLastAt(Date.now());
+        // A second answer for the same poll must not start another Devices or History refresh.
+        if (!followUp) setLastAt(Date.now());
         if (d && "facets" in d) setResult({ key, body, data: d });
-      })
-      .catch((e: unknown) => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "Network error"); })
-      .finally(() => { if (!ac.signal.aborted) setLoaded(body); });
+        setLoaded(body);
+      },
+      (e, status) => {
+        if (status === 401 || status === 403) setResult(null);
+        setError(e instanceof Error ? e.message : "Network error");
+        setLoaded(body);
+      });
     return () => ac.abort();
   }, [body, tick, hydrated, key]);
   const loading = loaded !== body;
