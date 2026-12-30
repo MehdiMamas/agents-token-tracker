@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { ToolStatus } from "@/components/machines/machine-tools";
+import { DeviceList, ToolStatus } from "@/components/usage/inventory";
 import { query } from "@/lib/db";
 import { loadMachineTools, type MachineTool } from "@/lib/machine-tools";
 import { accountOf, CODEX } from "@/lib/tools";
@@ -63,4 +63,37 @@ it("only marks a reading old after one hour and keeps missing fields independent
   const html = render(cutoff + 1);
   for (const text of ["Codex", ">Old<", "Unknown", "Nov 1, 2026"]) expect(html).toContain(text);
   expect(html).not.toContain("Claude");
+});
+
+it("labels the latest stored event for each device and never infers connectivity", () => {
+  const rows = [
+    { pc: "Desktop", tool: "codex", uploaded: at(11), reading: null, oldest: at(10) },
+    { pc: "Desktop", tool: "claude", uploaded: at(12), reading: at(14), oldest: at(10) },
+    { pc: "Laptop", tool: "claude", uploaded: at(15), reading: null, oldest: at(11) },
+  ];
+  const html = renderToStaticMarkup(createElement(DeviceList, { rows, account: null, tz: "UTC", viewOnly: true }));
+  expect(html.match(/Desktop/g)).toHaveLength(1);
+  expect(html).toContain("Codex · Claude Code");
+  expect(html).toContain("2 devices");
+  expect(html).toContain("View only");
+  expect(html).toContain("/sources");
+  expect(html).toContain(at(14));
+  expect(html).toContain(at(15));
+  expect(html).not.toContain(at(11));
+  expect(html).not.toMatch(/\b(Online|Synced|Disconnect|Reconnect)\b/i);
+});
+
+it("only lists detected tools with the types of records actually present", () => {
+  const row = { pc: "Laptop", tool: "codex", uploaded: null, reading: at(14), oldest: at(13) };
+  const render = (rows: MachineTool[]) => renderToStaticMarkup(createElement(ToolStatus, { rows, now: Date.parse(at(14)), tz: "UTC" }));
+  const solo = render([row]);
+  expect(solo).toContain(">Limit readings<");
+  expect(solo).not.toMatch(/Claude|Gemini|Grok|>Usage records</);
+  expect(solo).toContain("Chats are stored only when their owner uploads them");
+  const mixed = render([row, { ...row, uploaded: at(15), pc: "Desktop" }, { ...row, tool: "claude", uploaded: at(13), reading: null }]);
+  expect(mixed.match(/>Codex</g)).toHaveLength(1);
+  expect(mixed).toContain(">Claude Code<");
+  expect(mixed).toContain("Usage and limit readings");
+  expect(mixed).toContain(">Usage records<");
+  expect(mixed).toContain("2 devices");
 });

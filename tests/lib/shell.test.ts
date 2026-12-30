@@ -14,6 +14,8 @@ it("preserves the chosen account while navigating between sections", () => {
     expect(tabHref(t.href, "")).toBe(t.href);
   }
   expect(currentTab("/spend/detail").href).toBe("/history");
+  expect(currentTab("/machines").href).toBe("/devices");
+  expect(currentTab("/sources").label).toBe("Sources");
   expect(currentTab("/unrelated").label).toBe("Overview");
 });
 

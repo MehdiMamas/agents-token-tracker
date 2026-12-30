@@ -65,19 +65,19 @@
 /* On phones the arrows and filters sit next to the heading. Keep the two
    selectors and date presets on one line without duplicating any controls. */
 @media (min-width: 370px) and (max-width: 639px) {
-  .page-controls:not(:has(.measure)) {
+  .page-controls:has(.selections):not(:has(.measure)) {
     display: grid;
     grid-template-areas: "title steps filter" "sources quick quick";
     grid-template-columns: minmax(0, 1fr) 108px 38px;
     gap: 14px 6px;
   }
-  .page-controls:not(:has(.measure)) .selections,
-  .page-controls:not(:has(.measure)) .period { display: contents; }
+  .page-controls:has(.selections):not(:has(.measure)) .selections,
+  .page-controls:has(.selections):not(:has(.measure)) .period { display: contents; }
   .page-controls .sources { grid-area: sources; gap: 6px; }
   .page-controls .facets { grid-area: filter; }
   .page-controls .picker { height: 38px; padding-inline: 6px; font-size: 13px; gap: 2px; }
   .page-controls .facets button { width: 38px; }
-  .page-controls:not(:has(.measure)) :is(.quick, .stepper) {
+  .page-controls:has(.selections):not(:has(.measure)) :is(.quick, .stepper) {
     display: flex;
     align-items: center;
     height: 38px;
