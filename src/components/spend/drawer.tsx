@@ -14,9 +14,14 @@ import { Chat } from "./chat";
 import { modelColor, modelKey, modelName } from "@/lib/model-names";
 
 type Key = { key: string | null; cost: number; tokens: number; messages: number };
-type Session = {
+type TokenCounts = {
+  tokens?: number | null;
+  input?: number | null; cache_read?: number | null; cache_write?: number | null;
+  output?: number | null; thinking?: number | null;
+};
+type Session = TokenCounts & {
   session_id: string; pc: string; person: string; project: string; branch: string | null; kind: string | null; category: string | null; first_prompt: string | null;
-  started: string | null; last_active: string | null; cost: number; tokens: number; input: number; output: number; cache_read: number; cache_write: number; messages: number;
+  started: string | null; last_active: string | null; cost: number; messages: number;
   web_search: number; web_fetch: number; byModel: Key[]; byCategory: Key[]; byWake: Key[]; series: { t: string; cost: number }[];
 };
 const CAT: Record<string, string> = { planning: "Replies (no tools)" };
@@ -25,6 +30,36 @@ const cum = (r: { t: string; cost: number }[]) => { let c = 0; return r.map((p) 
 const ends = (r: { t: string }[]) => (r.length ? [r[0].t, r[r.length - 1].t] : []);
 const yTicks = (max: number) => { const st = Math.max(0.05, Math.ceil((max / 4) * 20) / 20); return [0, 1, 2, 3, 4].map((i) => +(i * st).toFixed(2)); };
 const share = (v: number, t: number) => `${t > 0 ? Math.round((v / t) * 100) : 0}%`;
+
+/** Input is already net of cache reads. Reasoning is included in output. */
+export function TokenKinds({ counts: s }: { counts: TokenCounts }) {
+  const parts = [["Fresh input", s.input], ["Cache reads", s.cache_read], ["Cache writes", s.cache_write], ["Output", s.output]] as const;
+  const count = (v?: number | null) => v == null ? "unknown" : int(v);
+  const percent = (v?: number | null) => {
+    if (v == null || !s.tokens) return null;
+    return v > 0 && v / s.tokens < 0.005 ? "<1%" : share(v, s.tokens);
+  };
+  return (
+    <ul className="space-y-1 text-sm tabular-nums" aria-label="By kind of token" data-testid="token-kinds">
+      {parts.map(([label, value]) => (
+        <li key={label}>
+          <div className="flex items-baseline gap-2">
+            <span className="flex-1 text-muted-foreground">{label}</span>
+            <span className="wrap-anywhere">{count(value)}</span>
+            <span className="w-9 shrink-0 text-right text-xs text-muted-foreground">
+              {percent(value)}
+            </span>
+          </div>
+          {label === "Output" && s.thinking !== 0 && (
+            <div className="flex justify-between gap-2 pl-3 pr-11 text-xs text-muted-foreground">
+              <span>of which reasoning</span><span className="wrap-anywhere">{count(s.thinking)}</span>
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 function Rows({ title, rows, total, label, note, testid, tiered }: { tiered?: boolean; title: string; rows: Key[]; total: number; label: (k: Key) => string; note?: string; testid?: string }) {
   if (!rows.length) return null;
@@ -74,7 +109,7 @@ export function SessionDrawer({ id, onClose }: { id: string | null; onClose: () 
                   <button type="button" className="mt-1 text-muted-foreground text-xs underline" onClick={() => setMore(!more)}>{more ? "Show less" : "Show more"}</button>
                 </div>
               ) : null}
-              <div><p className="font-semibold text-3xl tabular-nums tracking-tight">{usd(s.cost)}</p><p className="text-muted-foreground text-sm tabular-nums">{compact(s.tokens)} tokens in {int(s.messages)} messages</p></div>
+              <div><p className="font-semibold text-3xl tabular-nums tracking-tight">{usd(s.cost)}</p><p className="text-muted-foreground text-sm tabular-nums">{s.tokens == null ? "unknown" : compact(s.tokens)} tokens in {int(s.messages)} messages</p></div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
                 {([
                   ["Project", <>{s.project}{s.branch ? <span className="text-muted-foreground"> on {s.branch}</span> : null}</>],
@@ -90,9 +125,7 @@ export function SessionDrawer({ id, onClose }: { id: string | null; onClose: () 
               <section className="space-y-2">
                 <h2 className="font-semibold text-sm">Tokens</h2>
                 {(() => { const by: Record<string, number> = {}; for (const m of s.byModel) { const k = modelKey(m.key); by[k] = (by[k] ?? 0) + m.tokens; } return <><TierBar by={by} fmt={compact} thick /><TierLegend by={by} fmt={compact} /></>; })()}
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm" aria-label="By kind of token" data-testid="token-kinds">
-                  {([["Input", s.input], ["Output", s.output], ["Cache read", s.cache_read], ["Cache write", s.cache_write]] as const).map(([k, v]) => <li key={k} className="flex items-center gap-2"><span className="flex-1 text-muted-foreground">{k}</span><span className="tabular-nums">{compact(v)}</span><span className="w-9 text-right text-muted-foreground text-xs tabular-nums">{share(v, s.tokens)}</span></li>)}
-                </ul>
+                <TokenKinds counts={s} />
               </section>
               <section className="space-y-2">
                 <h2 className="font-semibold text-sm">Cost over time</h2>
