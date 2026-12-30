@@ -435,16 +435,41 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
 
   it("stop holds also while it is still starting, and between two tries", async () => {
     const h = await running("stop-holds"), { port } = h.settings(), soon = (ms: number) => new Promise((r) => setTimeout(r, ms));
-    const login = () => { const p = spawn("python3", [join(h.server, "run.pyw")], { stdio: "ignore", env: { HOME: h.dir, PATH: process.env.PATH, NODE_ENV: "test", TMPDIR: tmpdir(), PYTHONPATH: join(tmp, "py") } }); commands.add(p); };
+    // A slow Python may not yet have read run.pyw when stop finishes. Signal as it records
+    // the start time, before launching Node. A login that starts after stop is allowed.
+    const signal = `import runpy, sys
+def began(event, args):
+    if event == "os.putenv" and args[0] in (b"CTT_RUN", "CTT_RUN"):
+        print("1", end="", flush=True)
+sys.addaudithook(began)
+runpy.run_path(sys.argv[1], run_name="__main__")`;
+    const login = () => new Promise<void>((resolve, reject) => {
+      const p = spawn("python3", ["-c", signal, join(h.server, "run.pyw")], {
+        stdio: ["ignore", "pipe", "ignore"],
+        env: { HOME: h.dir, PATH: process.env.PATH, NODE_ENV: "test", TMPDIR: tmpdir(), PYTHONPATH: join(tmp, "py") },
+      });
+      commands.add(p);
+      let began = false;
+      p.stdout.once("data", (data) => {
+        if (data.toString() !== "1") return reject(new Error("unexpected login signal"));
+        began = true;
+        resolve();
+      });
+      p.once("error", reject);
+      p.once("close", () => {
+        commands.delete(p);
+        if (!began) reject(new Error("login ended before recording its start time"));
+      });
+    });
     await h.cli(["stop"]);
-    login();
+    await login();
     while (!(await h.ping())) await soon(5);
     expect((await h.cli(["stop"])).out).toBe("Stopped until you start it or log in again.\n");
     await soon(3000);
     expect(await h.ping()).toBeNull();
 
     const free = await occupy(port);
-    login();
+    await login();
     await soon(1500);
     expect((await h.cli(["stop"])).code).toBe(0);
     free();
@@ -452,8 +477,8 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     expect(await h.ping()).toBeNull();
 
     for (const ms of [0, 100, 200, 400]) { // before the server is there to be asked
-      login();
-      await soon(ms);
+      await login();
+      if (ms) await soon(ms);
       expect((await h.cli(["stop"])).code).toBe(0);
       await soon(2000);
       expect(await h.ping(), `stopped after ${ms} ms`).toBeNull();
