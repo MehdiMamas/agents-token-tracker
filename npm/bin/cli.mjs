@@ -11,7 +11,7 @@ import { parseArgs } from "node:util";
 import { inspect } from "../app/backup.mjs";
 import { DATA_DIR, SERVER_DIR, ServerError, call, listen } from "../app/control.mjs";
 import { REGISTRY, latestVersion, newer, noteUpdate, updateState, usualPath } from "../app/update.mjs";
-import { loginEntry, pauseService, removeService, startService } from "./service.mjs";
+import { lastStart, loginEntry, pauseService, removeService, startService } from "./service.mjs";
 
 const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const { name: NAME, version } = JSON.parse(readFileSync(join(PKG, "package.json"), "utf8"));
@@ -171,7 +171,9 @@ async function stopServer() {
 async function startServer(python) {
   const { port, databaseUrl } = settingsOrStop(), log = join(SERVER_DIR, "server.log");
   if (!existsSync(join(SERVER_DIR, "app", "server.mjs"))) throw new Stop(`The app is not installed here. Run: ${RUN}`);
-  if (!(await call("ping").catch(() => ({}))) && (await portTaken(port))) {
+  const now = await call("ping").catch(() => ({}));
+  if (now?.ready && existsSync(loginEntry)) { keepCopy(); return now; } // a new start would end what brings this one back after a crash
+  if (!now && (await portTaken(port))) {
     let free = port;
     do free = free < 65535 ? free + 1 : 1024; while (!(await portFree(free)));
     throw new Stop(`Another program uses port ${port}, so the dashboard cannot start. Give it another one: ${RUN} --port ${free}`);
@@ -216,7 +218,7 @@ async function tryBackup(python, name) {
 async function withoutServer(fn) {
   for (let i = 0; i < 20; i++) {
     await stopServer();
-    const channel = await listen(() => ({}));
+    const channel = await listen(() => ({ command: true }));
     if (!channel) continue;
     try { return fn(); } finally { await new Promise((done) => channel.close(done)); }
   }
@@ -706,8 +708,9 @@ const commands = {
   setup: () => setup(), "auto-update": autoUpdate, open: () => open(), status, share, join: join_, uninstall, summary: summaryCommand, backup: backupCommand, restore: restoreCommand,
   stop: async () => {
     settingsOrStop();
-    const ran = await stopServer();
-    pauseService();
+    const since = lastStart();
+    let ran = await stopServer();
+    if (pauseService(since)) ran = (await stopServer()) || ran; // one that came up in between
     console.log(ran ? "Stopped until you start it or log in again." : "It was not running.");
   },
   start: async () => { const s = settingsOrStop(); await startServer(findPython()); console.log(`Running at ${url(s)}`); },
