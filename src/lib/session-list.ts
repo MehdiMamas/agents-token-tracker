@@ -7,6 +7,15 @@ export type SessionWire = {
 };
 export type SessionPage = { total: number; tokens: number; cost: number; incomplete: boolean; rows: SessionWire[] };
 
+export type SearchAnswer = { body: string; result?: SessionPage; failed?: true };
+
+// A transient error may keep this exact request's rows. Never reuse them after access is denied.
+export function failedSearch(previous: SearchAnswer | undefined, body: string, status?: number): SearchAnswer {
+  const temporary = status === undefined || status === 429 || status >= 500;
+  const result = temporary && previous?.body === body ? previous.result : undefined;
+  return { body, result, failed: true };
+}
+
 type Row = { project: string; pc: string };
 
 export function matchSessions<T extends Row>(rows: T[], query: string): T[] {

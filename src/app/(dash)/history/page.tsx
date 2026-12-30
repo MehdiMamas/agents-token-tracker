@@ -11,7 +11,7 @@ import { hourLabel } from "@/lib/buckets";
 import type { DashboardRequest } from "@/lib/dashboard-types";
 import { MAX_VALUE_LENGTH } from "@/lib/filters";
 import { int } from "@/lib/format";
-import { SESSION_PAGE_SIZE, type SessionPage } from "@/lib/session-list";
+import { failedSearch, SESSION_PAGE_SIZE, type SearchAnswer, type SessionPage } from "@/lib/session-list";
 import h from "@/components/usage/history.module.css";
 import s from "@/components/usage/usage.module.css";
 
@@ -43,10 +43,11 @@ function Results({ scope }: { scope: Scope }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const [retry, setRetry] = useState(0);
-  const [answer, setAnswer] = useState<{ body: string; result: SessionPage | "failed" }>();
+  const [answer, setAnswer] = useState<SearchAnswer>();
   const { bucket } = scope;
   const body = JSON.stringify({ ...scope, query: query.trim(), page });
-  const result = answer?.body === body ? answer.result : undefined;
+  const current = answer?.body === body ? answer : undefined;
+  const data = current?.result;
   // Keep private search terms out of URLs and discard replies for an earlier filter or page.
   useEffect(() => {
     const ac = new AbortController();
@@ -55,18 +56,20 @@ function Results({ scope }: { scope: Scope }) {
         const r = await fetch("/api/session-search", {
           method: "POST", headers: { "Content-Type": "application/json" }, body, signal: ac.signal,
         });
-        if (!r.ok) throw new Error();
+        if (!r.ok) {
+          if (!ac.signal.aborted) setAnswer((prev) => failedSearch(prev, body, r.status));
+          return;
+        }
         const result: SessionPage = await r.json();
         if (!ac.signal.aborted) setAnswer({ body, result });
       } catch {
-        if (!ac.signal.aborted) setAnswer({ body, result: "failed" });
+        if (!ac.signal.aborted) setAnswer((prev) => failedSearch(prev, body));
       }
     }, query && !page ? 240 : 0);
     return () => { clearTimeout(timer); ac.abort(); };
   }, [body, query, page, retry, lastAt]);
 
   const offset = page * SESSION_PAGE_SIZE;
-  const data = result === "failed" ? null : result;
   return (
     <section className={s.card} aria-label="Session history">
       <div className={s.head + " " + h.filters}>
@@ -82,8 +85,13 @@ function Results({ scope }: { scope: Scope }) {
       </div>
       <div className={h.stats}>
         <small role="status">
-          {result === "failed" ? <>Could not load history. <button className={s.link} onClick={() => { setAnswer(undefined); setRetry(retry + 1); }}>Retry</button></>
-            : result ? <Matches data={result} /> : "Searching this range…"}
+          {data && <Matches data={data} />}
+          {current?.failed ? (
+            <>
+              {data ? " · Update failed. Showing last results." : "Could not load history."}{" "}
+              <button className={s.link} onClick={() => setRetry(retry + 1)}>Retry</button>
+            </>
+          ) : !data && "Searching this range…"}
         </small>
         {bucket && <Link className={s.link} href={sectionLink("/history", account)} aria-label="Clear selected interval">
           {bucket.length === 10 ? bucket : hourLabel(bucket, tz)} ×
