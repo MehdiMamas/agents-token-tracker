@@ -131,6 +131,7 @@
   .window { min-width: 0; }
   .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .summary > button { grid-column: 2; grid-row: 1; }
+  .summary:not(:has(.window ~ .window)) .window { grid-column: 1 / -1; }
   .summary strong { white-space: nowrap; }
 }
 @media (max-width: 365px) {
