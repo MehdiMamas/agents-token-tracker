@@ -9,6 +9,7 @@ import { loadCalibrations, loadFacets, loadOtherDrivers, loadPcUsage, loadSeries
 import type { BreakdownRow, DashboardRequest, Tier, Totals } from "./dashboard-types";
 import { effectivePctWindow, previousPeriod, resolveBy, resolveRange, type WeekPeriods } from "./filters";
 import { CAP_WINDOWS_MAX, capSample, combineWindow, parsePlan, windowsFor, type CapInput, type LimitWindowName } from "./limit-math";
+import { loadLimitReadings } from "./limit-readings";
 import { limitHistory, limitsData, pastWindowDetail, weekResets, windowReset } from "./limits";
 import { personNames } from "./auth";
 import { pickRate, usdToPct } from "./percent";
@@ -96,7 +97,7 @@ export async function loadDashboard(req: Omit<DashboardRequest, "ifVersion">, vi
   const wantPast = live !== null && ((selected >= 0 && selected < parts.length - 1) || pastEnd <= now.getTime());
   const unknown = primary === UNKNOWN_ACCOUNT;
   const metric = req.metric === "tokens" ? "tokens" : "cost";
-  const [tot, byTier, prevTot, prevFullTot, partTotals, series, dims, otherDrivers, wakeSources, top, latest, limits, pcs, cals, weekly, fiveH, pastWeek, pastFive, pcUsage, names, accountDays] = await Promise.all([
+  const [tot, byTier, prevTot, prevFullTot, partTotals, series, dims, otherDrivers, wakeSources, top, latest, limits, pcs, cals, weekly, fiveH, pastWeek, pastFive, pcUsage, names, accountDays, readings] = await Promise.all([
     loadTotals(f), totalsByTierRows(f), loadTotals(at(prevRange)),
     prevFullRange ? loadTotals(at(prevFullRange)) : null,
     Promise.all(parts.map((p, i) => (i === selected ? null : loadTotals(at(p))))),
@@ -111,6 +112,7 @@ export async function loadDashboard(req: Omit<DashboardRequest, "ifVersion">, vi
     wantPast && !unknown && live === "5h" ? pastWindowDetail(primary, "five_hour", iso(pastEnd), scope, now, fi) : null,
     loadPcUsage(f), personNames(scope),
     !isClaudeAccount(account) ? loadAccountDays(account, fi, ti, now) : null,
+    multiSel || unknown || primary !== account ? undefined : loadLimitReadings(account, range, scope, now),
   ]);
   const facets = wireFacets(await loadFacets(f, names, metric));
   const rows: Record<(typeof DIMS)[number], BreakdownRow[]> = dims;
@@ -145,6 +147,7 @@ export async function loadDashboard(req: Omit<DashboardRequest, "ifVersion">, vi
     limitPast: { five_hour: pastFive ? wireWindow(pastFive) : null, seven_day: pastWeek ? wireWindow(pastWeek) : null },
     pcs, pcUsage, pluginVersion: bundle.version ?? null, generatedAt: now.toISOString(), names,
   });
+  if (readings !== undefined) out.limitReadings = readings;
   if (accountDays) out.accountDays = accountDays;
   if (percent) out.percent = percent;
   return out;

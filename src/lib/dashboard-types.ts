@@ -62,7 +62,11 @@ export type SessionDetail = {
   series: SeriesPoint[]; bucketSeconds: number; subagents: unknown[]; [sm: `sm_${string}`]: unknown;
 };
 
+export type LimitReading = { t: string; name: string; used: number; peak: number; capturedAt: string; resetsAt: string };
+
 export type DashboardResponse = {
+  /** Single account only. null for ranges longer than a week, [] for no observations. */
+  limitReadings?: LimitReading[] | null;
   version: string | null;
   range: { from: string; to: string; by: "hour" | "day"; note: string | null; tz: string };
   prevRange: { from: string; to: string };
