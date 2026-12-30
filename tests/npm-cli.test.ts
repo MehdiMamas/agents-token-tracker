@@ -9,7 +9,7 @@ import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFailed } from "vitest";
-import { call, channelPath } from "../npm/app/control.mjs";
+import { call, channelPath, listen } from "../npm/app/control.mjs";
 import { sha256Hex } from "../src/lib/auth";
 import { SCHEMA } from "../src/lib/schema";
 
@@ -468,6 +468,23 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     process.kill(pid, "SIGCONT");
     expect((await stopping).code).toBe(0);
     expect(readFileSync(runner, "utf8")).not.toContain("# stopped\n");
+  });
+
+  it("a start while a crashing server is still there takes over from it, and one that finds a command at work ends", async () => {
+    const h = await running("takes-over"), soon = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const login = () => new Promise<void>((ended) => { const p = spawn("python3", [join(h.server, "run.pyw")], { stdio: "ignore", env: { HOME: h.dir, PATH: process.env.PATH, NODE_ENV: "test", TMPDIR: tmpdir(), PYTHONPATH: join(tmp, "py") } }); commands.add(p); p.on("close", () => ended()); });
+    await h.cli(["stop"]);
+    const command = (await listen(() => ({ command: true }), h.server))!;
+    await login(); // ends by itself
+    await new Promise((r) => command.close(r));
+    expect(await h.ping()).toBeNull();
+
+    const crashing = (await listen(() => ({ ready: false, pid: 1 }), h.server))!;
+    void login();
+    await soon(1500);
+    await new Promise((r) => crashing.close(r));
+    for (let i = 0; i < 100 && !(await h.ping())?.ready; i++) await soon(100);
+    expect((await h.ping())?.ready).toBe(true);
   });
 
   it("a database that no server can open: setup keeps it and says what to do, restore puts a backup into a new one", async () => {
