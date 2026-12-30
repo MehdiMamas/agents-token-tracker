@@ -21,7 +21,6 @@ type Row = { t: string; total: number | null; top: string | null; [model: string
 const id = (model: string) => `m:${model.replaceAll(".", "_")}`;
 const isDay = (t: string) => t.length === 10;
 const KEY = "tracker.chart"; // v4 SpecUiA2: URL params shape/values/chart win over this key
-const VALUE_NAME = { bucket: "Day by day", cumulative: "Running total" } as const;
 const SHAPE_HINT = { bars: "Stacked by model", line: "One line per model plus a total" } as const;
 const SHAPE_NAME = { bars: "bars", line: "line" } as const;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -33,6 +32,12 @@ function values(p: SeriesPoint, metric: Metric): [string, number][] {
     return [k, family > 0 ? ((p.pct?.[t] ?? 0) * v.cost) / family : 0];
   });
 }
+export function displayRows(base: Row[], models: string[], cumulative: boolean, now: number, tz: string) {
+  const ids = models.map(id);
+  const values = cumulative ? cumulate(base as (Row & { total: number })[], ids) : base;
+  return nullFuture(values, [...ids, "total"], now, tz);
+}
+
 function toRows(d: DashboardResponse, metric: Metric, models: string[]): Row[] {
   return d.series.map((p) => {
     const r: Row = { t: p.t, total: 0, top: null };
@@ -97,7 +102,13 @@ export function MainChart({ d }: { d: DashboardResponse }) {
   // Only rendered after the data arrives in the browser, so reading storage here cannot mismatch the server render.
   const [chart, setChart] = useState<Chart>(() => { try { return chartFromParams((k) => new URLSearchParams(location.search).get(k)) ?? parseStored(localStorage.getItem(KEY)) ?? DEFAULT_CHART; } catch { return DEFAULT_CHART; } });
   const [table, setTable] = useState(false);
-  const [narrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+  const [narrow, setNarrow] = useState(() => typeof window !== "undefined" && window.innerWidth < 640);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 639px)");
+    const update = () => setNarrow(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const choose = (c: Chart) => {
     setChart(c);
     try { localStorage.setItem(KEY, JSON.stringify(c)); } catch { /* storage blocked */ }
@@ -112,16 +123,11 @@ export function MainChart({ d }: { d: DashboardResponse }) {
   const models = useMemo(() => sortModels(d.series.flatMap((p) => Object.keys(p.models ?? {}))), [d]);
   const base = useMemo(() => toRows(d, m, models), [d, m, models]);
   const present = models.filter((k) => base.some((r) => num(r, k) > 0));
-  const rows = useMemo(() => {
-    const ids = models.map(id);
-    return nullFuture(cum ? cumulate(base as (Row & { total: number })[], ids) : base, [...ids, "total"], now, tz);
-  }, [base, models, cum, now, tz]);
-  // The table shows individual buckets even when the chart shows a running total.
-  const tableRows = cum ? nullFuture(base, ["total"], now, tz) : rows;
+  const rows = useMemo(() => displayRows(base, models, cum, now, tz), [base, models, cum, now, tz]);
   const marks = futureMarks(rows.map((r) => r.t), now, tz);
   const { ticks, step } = useMemo(() => pickTicks(rows, narrow ? 5 : 12, tz), [rows, narrow, tz]);
   const many = rows.length > 45, day = rows.length > 0 && isDay(rows[0].t);
-  const showTotals = day && !cum && rows.length <= 14, zoomable = day && rows.length > 1 && !cum;
+  const showTotals = day && !cum && rows.length <= 14, zoomable = day && rows.length > 1;
   // Zooming sets that day as the range; the header shows "Back to ..." (range-bar.tsx).
   const zoom = (e: unknown) => { const row = rows.find((r) => r.t === (e as { activeLabel?: string } | null)?.activeLabel); if (zoomable && row && row.total !== null) zoomDay(row.t); };
   const resetRows = useMemo(() => {
@@ -130,7 +136,8 @@ export function MainChart({ d }: { d: DashboardResponse }) {
   }, [resets, rows, day, tz]);
   const pctFixed = m === "pct" && cum, axis = pctFixed ? pctAxis(Math.max(0, ...rows.map((r) => r.total ?? 0))) : null;
   const fmt = (v: number) => fmtMetric(m, v);
-  const title = `${metricName(m, d.percent?.window)} per ${d.range.by}`;
+  const VALUE_NAME = { bucket: hourly ? "Per hour" : "Day by day", cumulative: "Running total" };
+  const title = `${metricName(m, d.percent?.window)}${cum ? " · Running total" : " per " + d.range.by}`;
   const noCal = d.percent && d.percent.usdPer100 === null;
   const tickText = (t: string) => tickLabel(t, step, many, tz);
   const tick = showTotals
@@ -138,12 +145,12 @@ export function MainChart({ d }: { d: DashboardResponse }) {
         const v = String(p.payload?.value ?? ""), row = rows.find((r) => r.t === v);
         return (
           <g transform={`translate(${p.x},${p.y})`}>
-            <text y={4} dy="0.71em" textAnchor="middle" fontSize={12} fill="#666">{tickText(v)}</text>
+            <text y={4} dy="0.71em" textAnchor="middle" fontSize={12} fill="var(--muted-foreground)">{tickText(v)}</text>
             {row && row.total !== null ? <text data-testid="day-total" y={22} dy="0.71em" textAnchor="middle" fontSize={11} fontWeight={600} fill="var(--foreground)">{fmt(row.total)}</text> : null}
           </g>
         );
       }
-    : { fontSize: 12 };
+    : { fontSize: 12, fill: "var(--muted-foreground)" };
   const tip = ({ active, payload }: { active?: boolean; payload?: readonly { payload?: unknown }[] }) => {
     const r = payload?.[0]?.payload as Row | undefined;
     if (!active || !r || r.total === null) return null;
@@ -162,7 +169,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
     <>
       <CartesianGrid vertical={false} stroke="var(--grid)" />
       <XAxis dataKey="t" ticks={ticks} interval={0} tick={tick} tickFormatter={tickText} tickLine={false} axisLine={{ stroke: "var(--baseline)" }} height={showTotals ? 44 : 30} padding={chart.shape === "line" ? { left: 12, right: 12 } : undefined} />
-      <YAxis width={64} tickLine={false} axisLine={false} tick={{ fontSize: 12 }} tickFormatter={fmt} {...(axis ? { domain: [0, axis.top], ticks: axis.ticks } : {})}
+      <YAxis width={64} tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} tickFormatter={fmt} {...(axis ? { domain: [0, axis.top], ticks: axis.ticks } : {})}
         label={{ value: yAxisTitle(m, d.percent?.window ?? "five_hour"), angle: -90, position: "insideLeft", offset: 4, fontSize: 11, fill: "var(--muted-foreground)", style: { textAnchor: "middle" } }} />
       <Tooltip content={tip} cursor={chart.shape === "bars" ? { fill: "var(--muted)" } : { stroke: "var(--border)" }} isAnimationActive={false} />
       {marks ? <ReferenceArea x1={marks.firstFutureT} x2={marks.lastT} fill="var(--muted)" fillOpacity={0.5} stroke="none" label={{ value: marks.label, position: "insideTop", fontSize: 12, fill: "var(--muted-foreground)" }} /> : null}
@@ -179,7 +186,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
         </ul>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <ToggleGroup type="single" aria-label="Values" value={chart.values} onValueChange={(v) => { const x = parseValues(v); if (x) choose({ ...chart, values: x }); }}>
-            <ToggleItem value="bucket">{hourly ? "Per hour" : "Day by day"}</ToggleItem>
+            <ToggleItem value="bucket">{VALUE_NAME.bucket}</ToggleItem>
             <ToggleItem value="cumulative">Running total</ToggleItem>
           </ToggleGroup>
           <ToggleGroup type="single" aria-label="Group by" value={by} onValueChange={(v) => { if (v) setBy(v as ByChoice); }}>
@@ -216,7 +223,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
               <tr><th className="px-3 py-2 font-normal">{day ? "Day" : "Hour"}</th>{present.map((k) => <th key={k} className="px-3 py-2 text-right font-normal">{modelName(k)}</th>)}<th className="px-3 py-2 text-right font-normal">Total</th></tr>
             </thead>
             <tbody>
-              {[...tableRows].reverse().map((r) => (
+              {[...rows].reverse().map((r) => (
                 <tr key={r.t} className="border-t">
                   <td className="px-3 py-1.5"><BucketLabel t={r.t} tz={tz} onZoom={zoomable && r.total !== null ? zoomDay : undefined} /></td>
                   {present.map((k) => <td key={k} className="px-3 py-1.5 text-right">{num(r, k) > 0 ? fmt(num(r, k)) : "-"}</td>)}
