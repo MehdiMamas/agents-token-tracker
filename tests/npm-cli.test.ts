@@ -93,6 +93,8 @@ while True:
 sys.exit(1 if os.waitpid(pid, 0)[1] else 0)
 `;
 
+/** The app's version is the package's, as pack-npm.mjs makes it: any other one is an update to setup, which saves a backup first. */
+const { version: VERSION } = JSON.parse(readFileSync(join(root, "npm/package.json"), "utf8")) as { version: string };
 type Settings = { port: number; owner: string; key: string; shared?: string };
 type Config = { endpoint: string; key: string; pc_name: string };
 const homes: Home[] = [], commands = new Set<ChildProcess>();
@@ -139,6 +141,11 @@ class Home {
   opens = async (key: string) => (await fetch(`http://127.0.0.1:${this.settings().port}/api/whoami`, { headers: { authorization: `Bearer ${key}` } })).ok;
 }
 
+/** Waits until a restore loads its file: it notes `resend` just before it asks the server to, and a moment later the server has begun. */
+async function loading(h: Home) {
+  while (!(h.settings() as Settings & { resend?: boolean }).resend) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 100));
+}
 /** Another program that has this port. */
 const occupy = (port: number) => new Promise<() => void>((r) => { const s = createServer(); s.listen(port, "127.0.0.1", () => r(() => s.close())); });
 const freePort = () => new Promise<number>((r) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const { port } = s.address() as AddressInfo; s.close(() => r(port)); }); });
@@ -159,7 +166,7 @@ describe.skipIf(process.platform === "win32")("npx agents-token-tracker", { time
     mkdirSync(join(pkg, "app", "web"));
     writeFileSync(join(pkg, "app", "web", "server.js"), WEB);
     writeFileSync(join(pkg, "app", "web", "schema.json"), JSON.stringify(SCHEMA));
-    writeFileSync(join(pkg, "app", "version.json"), JSON.stringify({ version: "0.1.0", postgres: PG }));
+    writeFileSync(join(pkg, "app", "version.json"), JSON.stringify({ version: VERSION, postgres: PG }));
     writeFileSync(join(pkg, "app", "modules.json"), "[]");
     writeFileSync(join(pkg, "install.py"), INSTALLER);
     mkdirSync(bin);
@@ -430,7 +437,24 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     free();
     await soon(3000);
     expect(await h.ping()).toBeNull();
+
+    for (const ms of [0, 100, 200, 400]) { // before the server is there to be asked
+      login();
+      await soon(ms);
+      expect((await h.cli(["stop"])).code).toBe(0);
+      await soon(2000);
+      expect(await h.ping(), `stopped after ${ms} ms`).toBeNull();
+    }
     expect((await h.cli(["start"])).code).toBe(0);
+
+    const { pid } = (await h.ping())!, runner = join(h.server, "run.pyw"); // a restore starts it anew while stop still waits for its end
+    process.kill(pid, "SIGSTOP");
+    const stopping = h.cli(["stop"]);
+    await soon(2000);
+    writeFileSync(runner, readFileSync(runner));
+    process.kill(pid, "SIGCONT");
+    expect((await stopping).code).toBe(0);
+    expect(readFileSync(runner, "utf8")).not.toContain("# stopped\n");
   });
 
   it("a database that no server can open: setup keeps it and says what to do, restore puts a backup into a new one", async () => {
@@ -459,15 +483,15 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
   it("a new PostgreSQL version is not put over a dashboard that cannot save its data", async () => {
     const h = await running("other-postgres"), next = join(tmp, "next");
     cpSync(pkg, next, { recursive: true });
-    writeFileSync(join(next, "app", "version.json"), JSON.stringify({ version: "0.2.0", postgres: "99" }));
+    writeFileSync(join(next, "app", "version.json"), JSON.stringify({ version: "99.0.0", postgres: "99" }));
     await h.cli(["stop"]);
     rmSync(join(h.server, "app", "web", "server.js"));
     const r = await h.cli(["--yes", "--no-open"], {}, { from: next });
-    expect(r).toMatchObject({ code: 1, out: expect.stringMatching(/Your data was not changed\.\nRepair that version first: npx agents-token-tracker@0\.1\.0\n/) });
+    expect(r).toMatchObject({ code: 1, out: expect.stringContaining(`Your data was not changed.\nRepair that version first: npx agents-token-tracker@${VERSION}\n`) });
     expect(h.beside("db")).toEqual(["db"]);
     renameSync(join(h.server, "settings.json"), h.file("lost.json")); // without it the old version cannot save its data either
-    expect(await h.cli(["--yes", "--no-open"], {}, { from: next })).toMatchObject({ code: 1, out: expect.stringMatching(/cannot open\. Set up the version you had before \(npx agents-token-tracker@0\.1\.0\), then/) });
-    expect(h.json(".claude-token-tracker/server/app/version.json")).toEqual({ version: "0.1.0", postgres: PG });
+    expect(await h.cli(["--yes", "--no-open"], {}, { from: next })).toMatchObject({ code: 1, out: expect.stringContaining(`cannot open. Set up the version you had before (npx agents-token-tracker@${VERSION}), then`) });
+    expect(h.json(".claude-token-tracker/server/app/version.json")).toEqual({ version: VERSION, postgres: PG });
     const before = await h.cli(["--yes", "--no-open"]); // which is what both told us to do
     expect(before.code, before.out + readFileSync(join(h.server, "server.log"), "utf8").slice(-3000)).toBe(0);
   });
@@ -478,7 +502,7 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     await h.cli(["--yes", "--no-open"]);
     await h.sql("delete from messages where message_id = 'b'"); // as if it came after the backup: sent, but only in the old database
     writeFileSync(join(h.server, "db", "PG_VERSION"), "17\n"); // the running server has read this already
-    writeFileSync(join(h.server, "app", "version.json"), JSON.stringify({ version: "0.1.0", postgres: "17" }));
+    writeFileSync(join(h.server, "app", "version.json"), JSON.stringify({ version: VERSION, postgres: "17" }));
     const r = await h.cli(["--yes", "--no-open"]);
     expect(r.code, r.out).toBe(0);
     expect(await h.stored()).toEqual(["this-pc a", "this-pc b"]);
@@ -590,14 +614,14 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     const rows = Array.from({ length: 20_000 }, (_, i) => JSON.stringify({ pc: "old-mac", person: "bob", message_id: `m${i}`, session_id: "s", ts: "2026-12-01T10:00:00Z" }));
     writeFileSync(file, gzipSync(['{"format":"claude-token-tracker-backup","v":1,"owner":"bob"}', '{"table":"messages"}', ...rows, '{"table":"pcs"}', '{"pc":"old-mac","person":"bob"}', '{"table":"people"}', '{"id":"bob","name":"Bob","key_hash":"h1"}', ""].join("\n")));
     const done = h.cli(["restore", file, "--yes"]);
-    while (!h.beside("backups").length || !readdirSync(join(h.server, "backups")).some((f) => f.endsWith(".gz"))) await new Promise((r) => setTimeout(r, 10)); // from here on the backup is loaded
+    await loading(h);
     await h.sql(`insert into pcs (pc, person) values ('this-pc', '${owner}')`); // waits for it, as every query does
     expect((await done).code).toBe(0);
     expect(await h.sql("select pc, person from pcs order by pc")).toEqual([{ pc: "old-mac", person: "bob" }, { pc: "this-pc", person: "bob" }]);
   });
 
   it("a restore that is cut off, or stopped by another command, does not leave this computer's usage out", async () => {
-    const h = await running("cut-off"), big = h.file("big.gz"), backups = () => (existsSync(join(h.server, "backups")) ? readdirSync(join(h.server, "backups")) : []).filter((f) => f.endsWith(".gz")).length;
+    const h = await running("cut-off"), big = h.file("big.gz");
     const own = async () => (await h.stored()).filter((m) => m.startsWith("this-pc"));
     h.logs("a");
     await h.cli(["--yes", "--no-open"]);
@@ -605,13 +629,13 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     writeFileSync(big, gzipSync(['{"format":"claude-token-tracker-backup","v":1,"owner":"bob"}', '{"table":"messages"}', ...rows, '{"table":"people"}', '{"id":"bob","name":"Bob","key_hash":"h1"}', ""].join("\n")));
 
     const stopped = h.cli(["restore", big, "--yes"]);
-    while (!backups()) await new Promise((r) => setTimeout(r, 10)); // from here on the backup is loaded
+    await loading(h);
     expect((await h.cli(["stop"])).code).toBe(0);
     expect(await stopped).toMatchObject({ code: 0, out: expect.stringContaining("Restored 40001 rows.") });
     expect(await own()).toEqual(["this-pc a"]);
 
     const cut = h.cli(["restore", big, "--yes"]);
-    while (backups() < 2) await new Promise((r) => setTimeout(r, 10));
+    await loading(h);
     for (const p of commands) p.kill("SIGINT");
     expect((await cut).code).not.toBe(0);
     expect([(await h.stored()).length, await own(), await h.opens(h.settings().key)]).toEqual([40_000, [], true]); // the dashboard went on alone
