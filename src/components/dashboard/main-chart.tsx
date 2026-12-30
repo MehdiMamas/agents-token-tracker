@@ -10,10 +10,11 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ToggleGroup, ToggleItem } from "@/components/ui/toggle-group";
 import { type Chart, chartFromParams, DEFAULT_CHART, parseShape, parseStored, parseValues, pctAxis, SHAPES } from "@/lib/chart-type";
 import { cumulate } from "@/lib/chart-type";
+import { toolById } from "@/lib/tools";
 import { dayLabelLocal, hourLabel } from "@/lib/buckets";
 import type { ByChoice, DashboardResponse, Metric, PctWindow, SeriesPoint } from "@/lib/dashboard-types";
 import { futureMarks, nullFuture } from "@/lib/future";
-import { familyOf, modelColor, modelName, sortModels } from "@/lib/model-names";
+import { familyOf, modelColor as exactColor, modelName as exactName, sortModels } from "@/lib/model-names";
 import { localDay, tzOffset } from "@/lib/tz";
 
 /** One bucket: its values per exact model under `by`, flat as "m:<model>" for the chart library, which reads a dot in a key as a path. */
@@ -34,10 +35,14 @@ function values(p: SeriesPoint, metric: Metric): [string, number][] {
   });
 }
 function toRows(d: DashboardResponse, metric: Metric, models: string[]): Row[] {
-  return d.series.map((p) => {
+  const agents = d.agentSeries;
+  return d.series.map((p, i) => {
     const r: Row = { t: p.t, total: 0, top: null };
     for (const k of models) r[id(k)] = 0;
-    for (const [k, v] of values(p, metric)) { r[id(k)] = v; r.total = (r.total ?? 0) + v; }
+    const entries = agents
+      ? agents.map((a) => [a.id, metric === "cost" ? a.values[i].cost : a.values[i].tokens] as const)
+      : values(p, metric);
+    for (const [k, v] of entries) { r[id(k)] = v; r.total = (r.total ?? 0) + v; }
     for (const k of models) if (num(r, k) > 0) r.top = id(k);
     return r;
   });
@@ -100,7 +105,10 @@ export function MainChart({ d }: { d: DashboardResponse }) {
   const m = metric;
   const now = lastAt ?? 0; // the time of the last response is the chart's "now"
 
-  const models = useMemo(() => sortModels(d.series.flatMap((p) => Object.keys(p.models ?? {}))), [d]);
+  const agents = d.agentSeries;
+  const modelName = (k: string) => agents ? toolById(k)?.name ?? k : exactName(k);
+  const modelColor = (k: string) => agents ? toolById(k)?.color ?? "var(--tier-other)" : exactColor(k);
+  const models = useMemo(() => agents ? agents.map((a) => a.id) : sortModels(d.series.flatMap((p) => Object.keys(p.models ?? {}))), [d, agents]);
   const base = useMemo(() => toRows(d, m, models), [d, m, models]);
   const present = models.filter((k) => base.some((r) => num(r, k) > 0));
   const rows = useMemo(() => {
@@ -183,7 +191,7 @@ export function MainChart({ d }: { d: DashboardResponse }) {
                 <select value={chart.shape} onChange={(e) => { const x = parseShape(e.target.value); if (x) choose({ ...chart, shape: x }); }} className="h-8 rounded-md border bg-background px-2 text-sm text-foreground">
                   {SHAPES.map((s) => <option key={s} value={s}>{s === "bars" ? "Bars" : "Line"}</option>)}
                 </select>
-                <span>{SHAPE_HINT[chart.shape]}</span>
+                <span>{agents ? SHAPE_HINT[chart.shape].replace("model", "agent") : SHAPE_HINT[chart.shape]}</span>
               </label>
               <label className="grid gap-1 text-xs text-muted-foreground">Values
                 <select value={chart.values} onChange={(e) => { const x = parseValues(e.target.value); if (x) choose({ ...chart, values: x }); }} className="h-8 rounded-md border bg-background px-2 text-sm text-foreground">

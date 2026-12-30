@@ -19,6 +19,12 @@ export async function POST(req: Request) {
   if (raw.ifVersion !== undefined && raw.ifVersion !== null && typeof raw.ifVersion !== "string") return json({ error: "ifVersion must be a string or null" }, 400, NO_STORE);
   try {
     const request = normalizeRequest(b.body);
+    // A single account's pulse cannot validate another account's totals. Recheck
+    // the visible accounts on each comparison and keep the result out of the card cache.
+    if (request.compare) {
+      const value = await runHeavy(() => registry.dashboard(who.person, new URLSearchParams(), JSON.stringify(request), new Date()));
+      return json(value, 200, NO_STORE);
+    }
     if (typeof raw.ifVersion === "string") {
       const { viewer, account } = await accountScope(who.person, null);
       const version = await pulseVersion(viewer, request.account ?? account);

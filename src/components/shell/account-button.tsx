@@ -16,9 +16,19 @@ export type AccountRow = AccountInfo & { plan?: string | null; lastSeen?: string
 const remember = (spec: string) => { document.cookie = `${ACCOUNT_COOKIE}=${encodeURIComponent(spec)}; path=/; max-age=${ACCOUNT_COOKIE_MAX_AGE}; samesite=lax`; };
 const planText = (a: AccountRow) => (isClaudeAccount(a.account) ? parsePlan(a.plan)?.label : planName(toolOf(a.account), a.plan));
 
+/** Use the same cookie and URL for a primary account change from either picker. */
+export function useChooseAccount() {
+  const params = useSearchParams(), path = usePathname(), router = useRouter();
+  return (account: string) => {
+    remember(account);
+    const q = new URLSearchParams(params.toString()); q.set("accounts", account);
+    router.replace(`${path}?${q}`, { scroll: false });
+  };
+}
+
 /** One account at a time, each tool's in a group of its own: picking one switches the whole dashboard to it. */
 export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]; remembered: string | null }) {
-  const params = useSearchParams(), path = usePathname(), router = useRouter();
+  const params = useSearchParams(), choose = useChooseAccount();
   const pick = chooseAccount(accounts, normalizeAccountSpec(params.get("accounts")) ?? remembered);
   const { tz } = useDash();
   const [now] = useState(() => new Date());
@@ -27,12 +37,6 @@ export function AccountButton({ accounts, remembered }: { accounts: AccountRow[]
   const sub = !isClaudeAccount(one.account) ? planText(one) : one.email && one.displayName ? one.displayName : null;
   const groups = TOOLS.map((t) => [`${t.short} accounts`, accounts.filter((a) => toolOf(a.account) === t)] as const);
 
-  // The choice is remembered in a cookie (for the server) and goes in the address (?accounts=, which wins over the cookie).
-  function choose(account: string) {
-    remember(account);
-    const q = new URLSearchParams(params.toString()); q.set("accounts", account);
-    router.replace(`${path}?${q}`, { scroll: false });
-  }
   return (
     <div className="min-w-0">
       <Menu>

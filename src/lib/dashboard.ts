@@ -1,5 +1,6 @@
 // The payload /api/dashboard returns: one Promise.all of the loaders, then the percent view (v4 HelperBranches12, SpecApi).
 import bundle from "../generated/plugin-bundle.json";
+import { compareAgents } from "./agent-series";
 import { accountsInfo, listAccounts, resolveAccountParam, type AccountEntry } from "./accounts";
 import { loadAccountDays } from "./tool-logs";
 import { accountLabel, isMultiAccount, normalizeAccountSpec, UNKNOWN_ACCOUNT } from "./accounts-shared";
@@ -130,6 +131,9 @@ export async function loadDashboard(req: Omit<DashboardRequest, "ifVersion">, vi
   }
   const breakdowns = Object.fromEntries(DIMS.map((d) => [d === "kind" ? "agent_kind" : d, rows[d].map((r) => wireBreakdown(d, r))]));
   const out: Record<string, unknown> = { version: null, range, prevRange };
+  if (req.compare && req.account === account && !multiSel && req.metric !== "pct") {
+    out.agentSeries = await compareAgents(req.compare, list, f, range, series);
+  }
   if (prevFullRange) Object.assign(out, { prevFullRange, prevFullTotals: prevFullTot });
   if (parts.length) { // shortcut: resetPeriods is {periods, selected, extraValue} placed after prevFullTotals, golden settles the shape
     const list2 = parts.map((p, i) => ({ ...p, ...total(i === selected ? tot : partTotals[i]) }));

@@ -15,6 +15,8 @@ export type Metric = "tokens" | "cost" | "pct";
 export type PctWindow = "five_hour" | "seven_day";
 
 export type DashboardRequest = {
+  /** Explicit account ids for the optional Home comparison, including the primary. */
+  compare?: string;
   filters: FilterState; range: RangeState; by: ByChoice; metric: Metric; pctWindow: PctWindow;
   account: string | null; tz: string; ifVersion?: string | null;
 };
@@ -72,6 +74,7 @@ export type DashboardResponse = {
   facets: Facets; account: string | null; limits: unknown; limitPast: unknown; limitHistory: unknown; pcs: PcStatus[];
   names: Record<string, string>; pluginVersion: string | null; generatedAt: string;
   prevFullRange?: { from: string; to: string }; prevFullTotals?: Totals; resetPeriods?: unknown; multi?: unknown; pcUsage?: unknown;
+  agentSeries?: { id: string; values: { tokens: number; cost: number }[] }[];
   accountDays?: { days: { day: string; tokens: number; logged: number }[]; since: string | null };
   percent?: { window: PctWindow; usdPer100: number | null; total: number | null; byTier: Partial<Record<Tier, number>> };
 };

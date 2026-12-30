@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { AgentSelection } from "@/components/dashboard/agent-selection";
 import { DashboardProvider } from "@/components/dashboard/state";
 import { CostNote } from "@/components/dashboard/cost-note";
 import { AccountsGate } from "@/components/dashboard/states";
@@ -20,6 +21,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-4 px-4 py-4 pb-[calc(5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
       <Suspense>
+        <AgentSelection accounts={accounts ?? []}>
         <DashboardProvider remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
           <Header person={person} accounts={accounts ?? []} />
           <Suspense><TabNav /></Suspense>
@@ -32,6 +34,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
             </p>}
           </footer>
         </DashboardProvider>
+        </AgentSelection>
       </Suspense>
     </div>
   );
