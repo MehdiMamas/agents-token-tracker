@@ -5,6 +5,7 @@ import { DashboardProvider } from "@/components/dashboard/state";
 import { CostNote } from "@/components/dashboard/cost-note";
 import { AccountsGate } from "@/components/dashboard/states";
 import { accountList, Header } from "@/components/shell/header";
+import { UsageOnly } from "@/components/shell/tab-nav";
 import { ACCOUNT_COOKIE, normalizeAccountSpec } from "@/lib/accounts-shared";
 import { isLocal } from "@/lib/local";
 import { pagePerson } from "@/lib/page-person";
@@ -23,7 +24,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
         <main className="frame dashboard pb-[max(2rem,env(safe-area-inset-bottom))]">
           <AccountsGate accounts={accounts}>{children}</AccountsGate>
           <footer className="mt-6 flex flex-wrap justify-between gap-3 text-xs leading-5 text-muted-foreground">
-            <CostNote />
+            <UsageOnly><CostNote /></UsageOnly>
             {isLocal() || person.viewOnly ? null : <p className="flex flex-wrap gap-x-4">
               <a className="text-brand hover:underline" href="/api/installer">Download install.py</a>
               <a className="text-brand hover:underline" href="/install">Install or update</a>

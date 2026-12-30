@@ -74,7 +74,7 @@ export function DeviceSync({ d }: { d: DashboardResponse }) {
     <section className={s.card + " " + s.pad} aria-label="Device sync">
       <div className={s.between}>
         <h2>Device sync</h2>
-        <Link className={s.link} href={sectionLink("/machines", account)}>Details →</Link>
+        <Link className={s.link} href={sectionLink("/devices", account)}>Details →</Link>
       </div>
       <ul>
         {devices.slice(0, 4).map(({ pc, tokens }) => {
