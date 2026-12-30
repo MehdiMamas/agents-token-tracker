@@ -233,6 +233,12 @@ class StatusLineUnitTest(unittest.TestCase):
             snap["uploaded_sig"] = statusline.windows_sig(snap["windows"])
             self.assertFalse(statusline.maybe_upload(snap, {}, 2000, calls.append), "nothing new to send")
             self.assertEqual(calls, [["live", "--quiet", "--session", "t.jsonl"], ["live", "--quiet"]])
+            snap.update(account="demo", limits_pushed_at=2000)
+            snap["windows"]["five_hour"]["captured_at"] = 2250
+            self.assertFalse(statusline.maybe_upload(snap, {}, 2250, calls.append))
+            self.assertTrue(statusline.maybe_upload(snap, {}, 2300, calls.append))
+            snap["checks_pushed_at"] = 2250
+            self.assertFalse(statusline.maybe_upload(snap, {}, 3000, calls.append))
         finally:
             statusline.CONFIG_PATH, statusline.LIMITS_PATH, statusline.LIVE_PATH = orig
             shutil.rmtree(d, ignore_errors=True)

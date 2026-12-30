@@ -16,6 +16,7 @@ LIVE_PATH = os.path.join(DATA_DIR, "live.json")
 PAUSE_PATH = os.path.join(DATA_DIR, "paused")
 PREV_PATH = os.path.join(DATA_DIR, "statusline-prev.json")
 LIVE_EVERY = 120  # one live upload per 120 s, shared with the Stop hook
+CHECK_EVERY = 300  # an unchanged limit can be rechecked on every status line refresh
 UPDATE_EVERY = 1800
 CHAIN_TIMEOUT = 5
 REPLACE_TRIES = 6
@@ -159,7 +160,7 @@ def merge_snapshot(old, fresh, now, pc, account=None):
     """The old snapshot minus expired windows (or another account's), plus the fresh readings."""
     snap = dict(old) if isinstance(old, dict) else {}
     if snap.get("account") != account:
-        for k in ("windows", "captured_at", "uploaded_sig"):
+        for k in ("windows", "captured_at", "uploaded_sig", "checks_pushed_at"):
             snap.pop(k, None)
     kept = snap.get("windows")
     kept = kept if isinstance(kept, dict) else {}
@@ -177,6 +178,17 @@ def windows_sig(windows):
     import hashlib
     core = {k: [round(w.get("used_pct") or 0, 1), w.get("resets_at")] for k, w in windows.items()}
     return hashlib.sha1(json.dumps(core, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def limit_checks(snap, now):
+    """Only windows actually read again. A sync, a failed poll or a retained sibling is not a check."""
+    last = max(snap.get("limits_pushed_at") or 0, snap.get("checks_pushed_at") or 0)
+    windows = snap.get("windows") or {}
+    if not snap.get("account") or now - last < CHECK_EVERY or windows_sig(windows) != snap.get("uploaded_sig"):
+        return []
+    return [{"window": name, "used_pct": w["used_pct"], "resets_at": w["resets_at"], "captured_at": w["captured_at"]}
+            for name, w in windows.items() if name in ("five_hour", "seven_day")
+            and last < (w.get("captured_at") or 0) <= now < w["resets_at"]]
 
 
 def fmt_reset(epoch, now):
@@ -240,7 +252,7 @@ def maybe_upload(snap, data, now, spawn=spawn_detached):
         return False
     tp = data.get("transcript_path") if isinstance(data, dict) else None
     tp = tp if isinstance(tp, str) and tp else None
-    if not tp and windows_sig(snap.get("windows") or {}) == snap.get("uploaded_sig"):
+    if not tp and windows_sig(snap.get("windows") or {}) == snap.get("uploaded_sig") and not limit_checks(snap, now):
         return False
     if not claim_live(now):
         return False

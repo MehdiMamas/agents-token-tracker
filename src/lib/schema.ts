@@ -152,6 +152,7 @@ export const SCHEMA: string[] = [
     resets_at timestamptz not null,
     captured_at timestamptz not null,
     primary key (account, pc, window_name, captured_at))`,
+  ...add("limit_snapshots", { checked_at: "timestamptz" }), // a later check of the same reading, never a new graph point
   `create index if not exists limit_snapshots_latest on limit_snapshots (account, window_name, captured_at desc)`,
 
   // 8 limit_resets (not unique on purpose: events within 10 minutes are merged in code)

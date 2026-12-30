@@ -84,6 +84,46 @@ class UsagePoll(unittest.TestCase):
         self.assertEqual(tracker.poll_usage(NOW, fetch=broken), 0)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "limits.json")))
 
+    def test_unchanged_poll_only_confirms_windows_read_successfully(self):
+        self.creds((NOW + 7200) * 1000)
+        cfg, sent = tracker.load_config(), []
+        both = dict(BODY, five_hour={"utilization": 12, "resets_at": "2026-12-06T21:00:00Z"})
+        with mock.patch.object(tracker, "read_account", return_value={"hash": "acct"}), \
+                mock.patch.object(tracker, "_fetch_usage", side_effect=[both, BODY, OSError("unavailable"), {}, {"seven_day": dict(BODY["seven_day"], utilization=True)}]), \
+                mock.patch.object(tracker, "post", side_effect=lambda _c, payload: sent.append(payload)), \
+                mock.patch.object(tracker.time, "time", return_value=NOW) as clock:
+            self.assertEqual(tracker.push_limits(cfg), 2)
+            clock.return_value = NOW + 601
+            self.assertEqual(tracker.push_limits(cfg), 1)
+            self.assertEqual(set(sent[1]), {"pc", "account", "client_version", "limit_checks"})
+            self.assertEqual(sent[1]["account"], "acct")
+            self.assertEqual(sent[1]["limit_checks"], [dict(sent[0]["limits"][1], captured_at=int(NOW + 601))])
+            for offset in (901, 1202, 1803, 2404):
+                clock.return_value = NOW + offset
+                self.assertEqual(tracker.push_limits(cfg), 0)
+            self.assertEqual(len(sent), 2)
+
+    def test_offline_retry_uses_the_check_time_and_never_the_upload_time(self):
+        self.creds((NOW + 7200) * 1000)
+        cfg = tracker.load_config()
+        with mock.patch.object(tracker, "_fetch_usage", self.fetch), \
+                mock.patch.object(tracker, "post", side_effect=[{}, RuntimeError("offline"), {}]) as post, \
+                mock.patch.object(tracker.time, "time", return_value=NOW) as clock:
+            tracker.push_limits(cfg)
+            clock.return_value = NOW + 600
+            self.assertRaises(RuntimeError, tracker.push_limits, cfg)
+            clock.return_value = NOW + 990
+            self.assertEqual(tracker.push_limits(cfg), 1)
+            self.assertEqual(post.call_args.args[1]["limit_checks"][0]["captured_at"], int(NOW + 600))
+            clock.return_value = NOW + 1100
+            self.assertEqual(tracker.push_limits(cfg), 0)
+
+    def test_account_switch_during_a_poll_discards_the_response(self):
+        self.creds((NOW + 3600) * 1000)
+        with mock.patch.object(tracker, "account_hash", side_effect=["one", "two"]):
+            self.assertEqual(tracker.poll_usage(NOW, fetch=self.fetch), 0)
+        self.assertFalse(os.path.exists(tracker.LIMITS_PATH))
+
     def test_push_limits_polls_first(self):
         self.creds((NOW + 3600) * 1000)
         sent = []

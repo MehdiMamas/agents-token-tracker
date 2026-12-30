@@ -15,7 +15,7 @@ const END_STATES = new Set(["done", "failed", "abandoned", "needs-user"]);
 const ROLES = new Set(["user", "assistant", "tool", "note"]);
 const KINDS = new Set(["turn", "worker", "agent", "escalation", "outcome"]);
 const CHAT_TURN_CHARS = 65_536;
-const MAX = { messages: 5000, sessions: 5000, turns: 20_000, chat_turns: 2000, limits: 100, router_events: 1000 };
+const MAX = { messages: 5000, sessions: 5000, turns: 20_000, chat_turns: 2000, limits: 100, limit_checks: 100, router_events: 1000 };
 
 const isObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
 const nums = (v: unknown, max: number, ok: (n: number) => boolean) =>
@@ -109,6 +109,13 @@ function session(s: Obj, rules: number | null) {
   };
 }
 
+function limitRow(l: Obj) {
+  if (typeof l.window !== "string" || !isWindowName(l.window)) throw new BadRequest("unknown limit window");
+  const pct = l.used_pct === null || l.used_pct === "" ? NaN : Number(l.used_pct);
+  if (!Number.isFinite(pct)) throw new BadRequest("missing used_pct");
+  return { window_name: l.window, used_pct: Math.min(100, Math.max(0, pct)), resets_at: epoch(l.resets_at, "resets_at"), captured_at: epoch(l.captured_at, "captured_at") };
+}
+
 export function normalize(person: string, body: unknown, opts: { allowCi?: boolean } = {}) {
   void person;
   if (!isObj(body)) throw new BadRequest("body must be a JSON object");
@@ -117,6 +124,8 @@ export function normalize(person: string, body: unknown, opts: { allowCi?: boole
   const rules = int(body.rules_version) || null;
   const account = typeof body.account === "string" && ACCOUNT.test(body.account) ? body.account : null;
   const lists = (k: keyof typeof MAX) => list(body[k], k, MAX[k]);
+  const checks = lists("limit_checks").map(limitRow);
+  if (checks.length && !account) throw new BadRequest("limit checks require an account");
   return {
     pc, rules_version: rules, account, client_version: str(body.client_version, 40),
     email: account ? str(body.account_email) : null, name: account ? str(body.account_name) : null, organization: account ? str(body.account_org) : null, plan: account ? str(body.account_plan, 20) : null,
@@ -124,18 +133,15 @@ export function normalize(person: string, body: unknown, opts: { allowCi?: boole
     sessions: dedupe(lists("sessions").map((s) => session(s, rules)), (s) => s.session_id),
     turns: dedupe(lists("turns").map((t) => ({ session_id: reqStr(t.session_id, "session_id"), turn: int(t.turn), tools: counts(t.tools), category: str(t.category, 100), errors: optCounts(t.errors), interrupts: optInt(t.interrupts), rejections: optInt(t.rejections) })), (t) => `${t.session_id}|${t.turn}`),
     chat_turns: dedupe(lists("chat_turns").map(chatTurn).filter((c) => c.items.length), (c) => `${c.session_id}|${c.turn}`),
-    limits: dedupe(lists("limits").map((l) => {
-      if (typeof l.window !== "string" || !isWindowName(l.window)) throw new BadRequest("unknown limit window");
-      const pct = l.used_pct === null || l.used_pct === "" ? NaN : Number(l.used_pct);
-      if (!Number.isFinite(pct)) throw new BadRequest("missing used_pct");
-      return { window_name: l.window, used_pct: Math.min(100, Math.max(0, pct)), resets_at: epoch(l.resets_at, "resets_at"), captured_at: epoch(l.captured_at, "captured_at") };
-    }), (l) => `${l.window_name}|${l.captured_at}`),
+    limits: dedupe(lists("limits").map(limitRow), (l) => `${l.window_name}|${l.captured_at}`),
+    ...(checks.length ? { limit_checks: checks } : {}),
     router_events: dedupe(lists("router_events").map(routerEvent), (e) => `${e.session_id}|${e.ts}|${e.kind}`),
   };
 }
 export type Normalized = ReturnType<typeof normalize>;
 
 const rs = (cols: string) => `jsonb_to_recordset($1::jsonb) as r(${cols})`;
+const LIMIT_FIELDS = "window_name text, used_pct float8, resets_at timestamptz, captured_at timestamptz";
 const USAGE = ["input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "cache_write_5m_tokens", "cache_write_1h_tokens", "thinking_tokens", "web_search_requests", "web_fetch_requests", "speed", "cost_usd"];
 // output + input + cache-read decides which snapshot of a re-seen message wins; cache writes stay out so a compaction can shrink it
 const BIGGER = `(excluded.output_tokens + excluded.input_tokens + excluded.cache_read_tokens > messages.output_tokens + messages.input_tokens + messages.cache_read_tokens
@@ -201,6 +207,7 @@ export async function upsert(person: string, n: Normalized, opts: { otherTool?: 
   await assertPcOwner(n.pc, person, n.client_version);
   const known = await resolveAccount(n);
   const account = known === "unknown" ? null : known;
+  const onlyChecks = n.limit_checks && !n.limits.length && !n.messages.length && !n.sessions.length && !n.turns.length && !n.chat_turns.length && !n.router_events.length;
   const weekly: Snapshot[] = n.limits.map((l) => ({ ...l, account: known, person, pc: n.pc }));
   let prev: Snapshot | null = null;
   if (!opts.otherTool) try { prev = await prevWeekly(known, weekly); } catch (e) { console.error("prevWeekly failed", e instanceof Error ? e.message : e); prev = null; }
@@ -237,10 +244,31 @@ export async function upsert(person: string, n: Normalized, opts: { otherTool?: 
     );
     await put(
       `insert into limit_snapshots (account, person, pc, window_name, used_pct, resets_at, captured_at) select $4::text, $3::text, $2::text, r.window_name, r.used_pct, r.resets_at, r.captured_at
-       from ${rs("window_name text, used_pct float8, resets_at timestamptz, captured_at timestamptz")}
-       on conflict (account, pc, window_name, captured_at) do update set used_pct = excluded.used_pct, resets_at = excluded.resets_at`,
+       from ${rs(LIMIT_FIELDS)}
+       on conflict (account, pc, window_name, captured_at) do update set used_pct = excluded.used_pct, resets_at = excluded.resets_at,
+         checked_at = case when limit_snapshots.used_pct = excluded.used_pct and limit_snapshots.resets_at = excluded.resets_at then limit_snapshots.checked_at end`,
       n.limits, n.pc, person, known,
     );
+    // Match the last sample at the time of the check. Never insert, relabel, or advance a different reading.
+    const updated = await put(
+      `with checks as (
+         select window_name, used_pct, resets_at, max(captured_at) as at from ${rs(LIMIT_FIELDS)}
+         where captured_at < resets_at and captured_at <= now() group by window_name, used_pct, resets_at)
+       update limit_snapshots s set checked_at = c.at from checks c
+       where s.account = $4 and s.pc = $2 and s.person = $3 and s.window_name = c.window_name
+         and s.used_pct = c.used_pct and s.resets_at = c.resets_at and c.at > greatest(s.captured_at, s.checked_at)
+         and s.captured_at = (select max(x.captured_at) from limit_snapshots x where x.account = s.account
+           and x.pc = s.pc and x.window_name = s.window_name and x.captured_at <= c.at) returning 1`,
+      n.limit_checks ?? [], n.pc, person, n.account,
+    );
+    if (onlyChecks) {
+      // Wake conditional dashboard reads without switching the PC's account or touching its usage.
+      if (updated.length) {
+        if (opts.otherTool) await q("update accounts set last_seen = now() where account = $1", [n.account]);
+        else await q("update pcs set last_upload_at = now() where pc = $1 and person = $2 and account = $3", [n.pc, person, n.account]);
+      }
+      return;
+    }
     await put(
       `insert into router_events (pc, person, account, ${RE_COLS.join(", ")}) select $2::text, $3::text, $4::text, ${RE_COLS.map((c) => `r.${c}`).join(", ")} from ${rs(RE_TYPES)}
        on conflict (pc, session_id, ts, kind) do nothing`,
@@ -273,7 +301,7 @@ export async function upsert(person: string, n: Normalized, opts: { otherTool?: 
     // Codex readings come out of logs read in any order, so their reset history is worked out again from all of them.
     try { await (opts.otherTool ? (weekly.some((w) => w.window_name === "seven_day") ? backfillResets(known, true) : 0) : detectResets(known, prev, weekly)); } catch (e) { console.error("detectResets failed", e instanceof Error ? e.message : e); }
   }
-  const backfilled = n.account && !opts.otherTool ? await backfill(n.pc, n.account) : 0;
+  const backfilled = n.account && !opts.otherTool && !onlyChecks ? await backfill(n.pc, n.account) : 0;
   return { messages: n.messages.length, sessions: n.sessions.length, turns: n.turns.length, limits: n.limits.length, router_events: n.router_events.length, backfilled };
 }
 

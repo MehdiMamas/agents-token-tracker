@@ -34,15 +34,18 @@ export function selectedLimits(d: DashboardResponse, range: RangeState) {
 /** A live reading may have been reported hours ago. Never label a past week as current. */
 export function reportedAt(w: DashboardWindow, now: number, tz: string): string | null {
   if (!w.capturedAt || w.pct == null || w.status === "none") return null;
-  const age = now - Date.parse(w.capturedAt);
-  if (w.status !== "live" || age < 0) return stamp(w.capturedAt, tz);
-  return age >= 5 * 60_000 ? ago(age) : null;
+  if (w.status !== "live") return stamp(w.capturedAt, tz);
+  const at = w.checkedAt ?? w.capturedAt;
+  const age = now - Date.parse(at);
+  if (age < 0) return stamp(at, tz);
+  return w.checkedAt || age >= 5 * 60_000 ? ago(age) : null;
 }
 
 function Window({ w, down, now, tz, mixed }: { w: DashboardWindow; down: boolean; now: number; tz: string; mixed: boolean }) {
   const past = w.status === "ended";
   const expired = w.status === "expired" || (!past && w.resetsAt && Date.parse(w.resetsAt) <= now);
   const used = expired || w.status === "none" ? null : w.pct;
+  const checked = w.status === "live" ? w.checkedAt : undefined;
   const reported = reportedAt(w, now, tz);
   const fill = used == null ? 0 : down ? 100 - used : used;
   return (
@@ -56,7 +59,7 @@ function Window({ w, down, now, tz, mixed }: { w: DashboardWindow; down: boolean
         {w.resetsAt ? <>{past || expired ? "Reset " : "Resets "}<time dateTime={w.resetsAt}>{stamp(w.resetsAt, tz)}</time></> :
           past ? "No recorded reset" : "Waiting for a reading"}
       </small>
-      {reported && <small>Reported <time dateTime={w.capturedAt!}>{reported}</time></small>}
+      {reported && <small>{checked ? "Checked" : "Reported"} <time dateTime={checked ?? w.capturedAt!}>{reported}</time></small>}
     </div>
   );
 }

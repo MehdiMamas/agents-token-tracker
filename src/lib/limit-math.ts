@@ -56,7 +56,7 @@ export type AccountWindow = {
   pct: number | null; start: string | null; resetsAt: string | null;
   elapsed: number | null; atResetPct: number | null; alert: Alert; runsOutAt: string | null;
   people: PersonShare[]; totalCost: number; ciCost: number; ciPct: number;
-  capturedAt: string | null; fromPc: string | null; fromPerson: string | null; // the reading the window shows
+  capturedAt: string | null; checkedAt?: string; fromPc: string | null; fromPerson: string | null; // the reading the window shows
 };
 
 const ms = (iso: string) => Date.parse(iso);

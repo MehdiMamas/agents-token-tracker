@@ -70,7 +70,7 @@ type DashboardSession = Omit<SessionRow, "id" | "last"> & SessionWire;
 
 export type DashboardWindow = {
   name: string; label: string; status: "none" | "expired" | "live" | "ended";
-  pct: number | null; start: string | null; resetsAt: string | null; capturedAt: string | null;
+  pct: number | null; start: string | null; resetsAt: string | null; capturedAt: string | null; checkedAt?: string;
 };
 export type PastWindow = { start: string; resetsAt: string; usedPct: number; capturedAt: string; peak: number; early?: boolean };
 

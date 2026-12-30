@@ -12,12 +12,12 @@ export function normalizeLogs(person: string, body: unknown, tool: Tool): Normal
   if (!body || typeof body !== "object" || Array.isArray(body)) throw new BadRequest("body must be a JSON object");
   const b = body as Obj;
   if (typeof b.account !== "string" || !/^[0-9a-f]{64}$/.test(b.account)) throw new BadRequest("bad account");
-  const limits = Array.isArray(b.limits) ? b.limits.map((l: Obj) => {
+  const windows = (rows: unknown) => Array.isArray(rows) ? rows.map((l: Obj) => {
     const window = windowNameOf(int(l?.window_minutes));
     if (!window) throw new BadRequest("bad window_minutes");
     return { ...l, window };
-  }) : b.limits;
-  const n = normalize(person, { ...b, limits, account: accountOf(tool, b.account), router_events: [] });
+  }) : rows;
+  const n = normalize(person, { ...b, limits: windows(b.limits), limit_checks: windows(b.limit_checks), account: accountOf(tool, b.account), router_events: [] });
   if (n.messages.some((m) => !m.message_id.startsWith(`${tool.id}:`))) throw new BadRequest("bad message_id");
   return n;
 }

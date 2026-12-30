@@ -10,7 +10,7 @@ export type MachineTool = {
 const iso = (column: string) => `to_char(${column} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
 /** pcs.last_upload_at is shared by tools. Use each tool's message receipt times
- * and actual limit sample times, including machines with only one kind of row. */
+ * and successful limit checks. Only original samples count for the oldest record. */
 export async function loadMachineTools(viewer: Viewer | null): Promise<MachineTool[]> {
   const visible = `pc not like 'ci:%'
     and ($1::text[] is null or coalesce(account, 'unknown') = any($1::text[]))
@@ -19,7 +19,7 @@ export async function loadMachineTools(viewer: Viewer | null): Promise<MachineTo
     `select pc, account, ${iso("max(updated_at)")} uploaded, null reading, ${iso("min(ts)")} oldest
        from messages where ${visible} group by pc, account
      union all
-     select pc, account, null, ${iso("max(captured_at)")}, ${iso("min(captured_at)")}
+     select pc, account, null, ${iso("max(greatest(captured_at, checked_at))")}, ${iso("min(captured_at)")}
        from limit_snapshots where ${visible} group by pc, account`,
     [viewer?.accounts ?? null, viewer?.mode === "own" ? viewer.id : null],
   );

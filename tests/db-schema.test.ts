@@ -9,8 +9,8 @@ const OLD_DDL = readFileSync(new URL("./fixtures/old-schema.sql", import.meta.ur
   .map((s) => s.replace(/^--.*\r?\n/, "").trim())
   .filter(Boolean);
 
-// Additions the v4 frames require over the old schema (table.column). None so far: the frames document the code at 53661ff.
-const ADDED_COLUMNS: string[] = [];
+// Nullable additions to the old schema. Existing readings keep their original timestamps.
+const ADDED_COLUMNS = ["limit_snapshots.checked_at"];
 // Whole tables added since: OpenAI's own daily totals of a Codex account. Its logged usage lives in the same tables as Claude's (#353).
 const ADDED_TABLES: string[] = ["codex_days", "view_keys", "view_sessions"];
 const inAdded = (k: string) => ADDED_TABLES.some((t) => k.startsWith(`${t}.`));
@@ -61,6 +61,7 @@ describe("ensureSchema", () => {
     await old.query(`insert into sessions (pc, session_id, person, is_subagent) values ('pc1','s1','me',false),('pc1','s1/a','me',false)`);
     await old.query(`insert into people (id, name, key_hash) values ('me','Me','abc')`);
     await old.query(`insert into limit_banks (account, available) values ('acc', 3)`);
+    await old.query("insert into limit_snapshots values ('acc','me','pc1','seven_day',12,'2025-04-04','2025-04-02')");
     const before = await columns(old);
     await ensureSchema(old);
     const count = async (t: string) => Number((await old.query<{ n: string }>(`select count(*) n from ${t}`)).rows[0].n);
@@ -68,11 +69,12 @@ describe("ensureSchema", () => {
     expect(await count("sessions")).toBe(2);
     expect(await count("people")).toBe(1);
     expect(await count("limit_banks")).toBe(1);
+    expect((await old.query("select used_pct, checked_at from limit_snapshots")).rows).toEqual([{ used_pct: 12, checked_at: null }]);
     // the backfill only touches null agent_kind: the sub-session becomes subagent, the other main
     const k = await old.query<{ session_id: string; agent_kind: string }>("select session_id, agent_kind from sessions order by 1");
     expect(k.rows).toEqual([{ session_id: "s1", agent_kind: "main" }, { session_id: "s1/a", agent_kind: "subagent" }]);
     const after = await columns(old);
-    expect(after.map((c) => c.k).filter((k) => !before.some((b) => b.k === k) && !inAdded(k))).toEqual([]);
+    expect(after.map((c) => c.k).filter((k) => !before.some((b) => b.k === k) && !inAdded(k))).toEqual(ADDED_COLUMNS);
   });
 
   it("has the same tables and columns as the old schema, plus the listed additions", async () => {

@@ -11,7 +11,7 @@ import { clearTtlCaches, ttlCache } from "./ttl-cache";
 
 export const MAX_BODY_CHARS = 2_000_000;
 export const STALE_MAX_MS = 48 * 3_600_000;
-const FRESH_MS: Record<string, number> = { dashboard: 30_000, "limit-windows": 30_000 };
+const FRESH_MS: Record<string, number> = { dashboard: 30_000, "limit-windows": 30_000, "machine-tools": 30_000 };
 const FRESH_DEFAULT_MS = 15 * 60_000;
 const CLAIM_MIN = 5;
 const API_TTL_MS = 30_000;
@@ -104,7 +104,7 @@ export function isFresh(route: string, input: string, computedMs: number, now: n
 }
 
 /** Raise it when what a card returns changes, or its meaning: answers stored by the version before are then not served after an update. */
-export const CARD_FORMAT = 4;
+export const CARD_FORMAT = 5;
 export const cardKey = (route: string, person: string, input: string) => createHash("sha256").update(`${CARD_FORMAT}|${route}|${person}|${input}`).digest("hex");
 
 export type Card = { body: string; stale: boolean };
@@ -184,7 +184,13 @@ async function load(route: string, person: string, input: string, compute: Compu
   const now = Date.now();
   if (isFresh(route, input, row.computed_ms, now)) return { body: row.body, stale: false };
   if (now - row.computed_ms >= STALE_MAX_MS) return computeOrWait(route, person, input, compute, row.computed_ms);
-  if (await claim(key)) background(() => refreshCard(route, person, input, compute));
+  if (await claim(key)) {
+    // These pages poll every five minutes. Serving the previous poll first would add another full interval.
+    if (route === "dashboard" || route === "machine-tools") {
+      try { return { body: (await refreshCard(route, person, input, compute)).body, stale: false }; }
+      catch (e) { console.error("live card refresh failed", e instanceof Error ? e.message : e); }
+    } else background(() => refreshCard(route, person, input, compute));
+  }
   return { body: row.body, stale: true };
 }
 

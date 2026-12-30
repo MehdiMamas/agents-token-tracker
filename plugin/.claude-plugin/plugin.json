@@ -1,6 +1,6 @@
 {
   "name": "token-tracker",
-  "version": "1.25.2",
+  "version": "1.25.3",
   "description": "Uploads Claude Code and Codex token usage (counts, models, tool names; never prompts or code) to your Agent Token Tracker dashboard.",
   "author": { "name": "claude-token-tracker" }
 }
