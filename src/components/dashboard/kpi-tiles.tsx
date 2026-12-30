@@ -1,7 +1,7 @@
 "use client";
 // The five KPI tiles under the scorecard (v4 GenUiC2 "kpi-tiles.tsx"): value, sub line, sparkline and the change against the previous period.
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { TierBar, TierLegend } from "@/components/dashboard/shared";
 import { useDash } from "@/components/dashboard/state";
 import type { BreakdownRow, DashboardResponse, SeriesPoint, Totals } from "@/lib/dashboard-types";
@@ -51,14 +51,19 @@ function Tile({ title, value, sub, spark, children, hint }: { title: string; val
 
 /** Sum the underlying increments once, regardless of the plot's running-total setting. */
 export function ModelMix({ series }: { series: Pick<SeriesPoint, "models">[] }) {
+  const [exact, setExact] = useState(false);
   const byModel: Record<string, number> = Object.create(null);
   for (const x of series) for (const [m, v] of Object.entries(x.models ?? {})) byModel[m] = (byModel[m] ?? 0) + v.tokens;
   if (!Object.values(byModel).some((n) => n > 0)) return null;
   return (
     <div className="my-1 grid min-w-0 gap-2" role="group" aria-label="Model mix">
-      <h3 className="text-xs font-medium">Model mix</h3>
-      <TierBar by={byModel} fmt={int} />
-      <TierLegend by={byModel} fmt={int} detailed />
+      <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
+        <h3 className="font-medium">Model mix</h3>
+        <button type="button" aria-label="Exact token counts" aria-pressed={exact} onClick={() => setExact(!exact)}
+          className="min-h-7 rounded-md border px-2 aria-pressed:bg-foreground aria-pressed:text-background">Exact</button>
+      </div>
+      <TierBar by={byModel} fmt={compact} />
+      <TierLegend by={byModel} fmt={exact ? int : compact} />
     </div>
   );
 }

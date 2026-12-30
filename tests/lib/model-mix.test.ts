@@ -16,6 +16,19 @@ it("adds raw token increments by exact model, including unpriced and unnamed usa
   }
 });
 
+it("keeps billions compact with the exact count on hover and for screen readers", () => {
+  const html = renderToStaticMarkup(createElement(ModelMix, { series: [
+    { models: { "claude-opus-5-5": count(1_234_567_890), "claude-haiku-4-5": count(1000) } },
+  ] }));
+  expect(html).toContain("Model mix");
+  expect(html).toContain('aria-label="Exact token counts" aria-pressed="false"');
+  expect(html).toContain('title="1,234,567,890"');
+  expect(html).toContain('aria-hidden="true">1.23B</span>');
+  expect(html).toContain('class="sr-only">1,234,567,890</span>');
+  expect(html).toContain('title="Opus 5.5: 1.23B (100%) · 1,234,567,890"');
+  expect(html).toContain(">&lt;1%</span>");
+});
+
 it("omits a mix with no tokens", () => {
   expect(renderToStaticMarkup(createElement(ModelMix, { series: [{}, { models: { a: count(0) } }] }))).toBe("");
 });
