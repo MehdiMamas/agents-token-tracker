@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFailed } from "vitest";
 import { call, channelPath } from "../npm/app/control.mjs";
 import { sha256Hex } from "../src/lib/auth";
 import { SCHEMA } from "../src/lib/schema";
@@ -101,6 +101,8 @@ const homes: Home[] = [], commands = new Set<ChildProcess>();
 
 class Home {
   readonly server: string;
+  /** What each command printed and when, shown when the test fails. */
+  readonly trace: string[] = [];
   constructor(readonly dir: string) { this.server = this.file(".claude-token-tracker/server"); homes.push(this); }
   file = (name: string) => join(this.dir, name);
   json = <T,>(name: string) => JSON.parse(readFileSync(this.file(name), "utf8")) as T;
@@ -126,9 +128,11 @@ class Home {
         },
       });
       let out = "";
+      const said = (text: string) => this.trace.push(`${new Date().toISOString().slice(11, 23)} ${args.join(" ")}: ${text.trimEnd()}`);
+      said("begins");
       commands.add(p);
-      for (const s of [p.stdout, p.stderr]) s.setEncoding("utf8").on("data", (d) => { out += d; });
-      p.on("close", (code) => { commands.delete(p); done({ code, out }); });
+      for (const s of [p.stdout, p.stderr]) s.setEncoding("utf8").on("data", (d) => { out += d; said(d); });
+      p.on("close", (code) => { commands.delete(p); said(`ends with ${code}`); done({ code, out }); });
     });
   }
   ping = () => call("ping", {}, { dir: this.server }) as Promise<{ ready: boolean; pid: number } | null>;
@@ -160,6 +164,15 @@ async function running(name: string, env: Record<string, string> = {}, args: str
 }
 
 describe.skipIf(process.platform === "win32")("npx agents-token-tracker", { timeout: 90_000 }, () => {
+  beforeEach(() => {
+    const before = homes.length;
+    onTestFailed(() => {
+      for (const h of homes.slice(before)) {
+        const log = join(h.server, "server.log");
+        console.error([`--- ${h.dir}, ${new Date().toISOString()}`, ...h.trace, "--- server.log", existsSync(log) ? readFileSync(log, "utf8").slice(-6000) : "none"].join("\n"));
+      }
+    });
+  });
   beforeAll(() => {
     cpSync(join(root, "npm"), pkg, { recursive: true });
     symlinkSync(realpathSync(join(root, "node_modules/@electric-sql/pglite")), join(pkg, "app", "pglite"));
