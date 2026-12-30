@@ -7,7 +7,7 @@ import { viewerOf } from "@/lib/viewer";
 import { AccountButton } from "./account-button";
 import { LiveStatus } from "./live-status";
 import { DevicePicker, FilterButton, FilterPills } from "./filter-bar";
-import { BackButton, MeasureBar, RangeBar } from "./range-bar";
+import { BackButton, RangeBar } from "./range-bar";
 import { isLocal } from "@/lib/local";
 import { Frame } from "./frame";
 import { PageTitle, TabNav, UsageOnly } from "./tab-nav";
@@ -44,7 +44,6 @@ export async function Header({ person, accounts }: { person: Person; accounts: N
                 <DevicePicker />
               </div>
               <FilterButton />
-              <MeasureBar header />
               <RangeBar />
             </div>
           </UsageOnly>

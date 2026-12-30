@@ -1,17 +1,17 @@
 import type { NextConfig } from "next";
 
-// Old URLs keep working. Next appends the request's query string before the "#fragment" of a destination.
+// Keep old bookmarks on current pages. Next forwards the request's query string.
 export const REDIRECTS = [
   { source: "/classic", destination: "/" },
-  { source: "/ci", destination: "/spend#cost-by-source" },
+  { source: "/ci", destination: "/history" },
   { source: "/v2", destination: "/" },
   { source: "/v2/limits", destination: "/" },
-  { source: "/v2/efficiency", destination: "/spend#efficiency" },
-  { source: "/v2/work", destination: "/spend#sessions" },
-  { source: "/v2/ci", destination: "/spend#cost-by-source" },
-  { source: "/v2/quality", destination: "/quality" },
-  { source: "/v2/power", destination: "/machines" },
-  { source: "/v2/data", destination: "/machines" },
+  { source: "/v2/efficiency", destination: "/history" },
+  { source: "/v2/work", destination: "/history" },
+  { source: "/v2/ci", destination: "/history" },
+  { source: "/v2/quality", destination: "/" },
+  { source: "/v2/power", destination: "/devices" },
+  { source: "/v2/data", destination: "/devices" },
 ] as const;
 
 const nextConfig: NextConfig = {

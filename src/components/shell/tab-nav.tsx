@@ -19,7 +19,7 @@ export function TabNav() {
             <Link
               href={tabHref(t.href, search)}
               aria-current={t === active ? "page" : undefined}
-              className="flex h-10 items-center justify-center rounded-lg px-1.5 text-[.8125rem] max-[380px]:px-0.5 max-[380px]:text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand sm:h-9 sm:px-3.5 sm:text-sm"
+              className="flex h-10 items-center justify-center rounded-lg px-2 text-sm max-[380px]:px-1 max-[380px]:text-[.8125rem] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-brand-soft aria-[current=page]:text-brand sm:h-9 sm:px-3.5 sm:text-sm"
             >{t.label}</Link>
           </li>
         ))}

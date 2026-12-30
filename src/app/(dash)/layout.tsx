@@ -22,7 +22,7 @@ export default async function DashLayout({ children }: { children: React.ReactNo
     <Suspense>
       <DashboardProvider viewer={JSON.stringify([person.id, person.role, person.scope, !!person.viewOnly])} owner={isOwner(person)} viewOnly={person.viewOnly} remembered={remembered} accounts={accounts ?? []} local={isLocal()}>
         <Header person={person} accounts={accounts ?? []} />
-        <main className="frame dashboard pb-[max(2rem,env(safe-area-inset-bottom))]">
+        <main className="frame pb-[max(2rem,env(safe-area-inset-bottom))]">
           <AccountsGate accounts={accounts}>{children}</AccountsGate>
           <footer className="mt-6 flex flex-wrap justify-between gap-3 text-xs leading-5 text-muted-foreground">
             <UsageOnly><CostNote /></UsageOnly>

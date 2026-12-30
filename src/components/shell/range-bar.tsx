@@ -1,6 +1,5 @@
 "use client";
 import { ArrowLeft, CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 import { useDash } from "@/components/dashboard/state";
 import { Button } from "@/components/ui/button";
@@ -99,10 +98,8 @@ export function BackButton() {
   return <Button variant="outline" size="sm" className="min-h-11 max-w-full self-start gap-1.5 px-2.5 whitespace-normal sm:min-h-8" onClick={() => setRange(back)}><ArrowLeft aria-hidden />Back to {backName(back)}</Button>;
 }
 
-export function MeasureBar({ header = false }: { header?: boolean }) {
-  const page = usePathname();
+export function MeasureBar() {
   const { metric, setMetric, pctWindow, setPctWindow, data } = useDash();
-  if (header && ["/", "/history", "/spend"].includes(page)) return null;
   // Hidden when no selected account has a 5-hour limit (Ultra): the % view is weekly only.
   const acc = data as { account?: PlanSource; multi?: { accounts: PlanSource[] } } | null;
   const showWindow = showPctWindow(acc?.account, acc?.multi?.accounts);
@@ -110,7 +107,7 @@ export function MeasureBar({ header = false }: { header?: boolean }) {
   return (
     <Menu>
       <MenuTrigger asChild>
-        <button type="button" aria-label={`Measure, ${name}`} className="measure picker">
+        <button type="button" aria-label={`Measure, ${name}`} className="picker">
           {name}<ChevronDown className="size-3.5 text-muted-foreground" />
         </button>
       </MenuTrigger>

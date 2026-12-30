@@ -1,3 +1,5 @@
+import m from "@/components/shell/management.module.css";
+import s from "@/components/usage/usage.module.css";
 import { Frame } from "@/components/shell/frame";
 import { redirect } from "next/navigation";
 import { isLocal } from "@/lib/local";
@@ -13,12 +15,15 @@ export default async function People() {
   return (
     <>
       <Frame back />
-      <main className="frame max-w-4xl space-y-5 py-8">
-        <h1 className="page-heading">People</h1>
-        <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-          Manage who can open this dashboard or upload usage. People with &quot;Own data only&quot; see their own rows.
-          Other names, computers and accounts stay hidden. Each new key appears once. The dashboard stores its hash.
-        </p>
+      <main className={"frame " + m.page}>
+        <header>
+          <h1 className="page-heading">People</h1>
+          <p className={m.lead}>Manage who can sign in, upload usage and view accounts.</p>
+        </header>
+        <aside className={m.notice}>
+          <p><strong>Own data only</strong> shows each person their own activity and hides other people’s names, computers and accounts.</p>
+          <p className={s.muted}>New keys appear once. Share each key privately with its owner. The dashboard keeps a hash.</p>
+        </aside>
         <PeopleManager me={person.id} />
       </main>
     </>

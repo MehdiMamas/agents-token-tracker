@@ -8,6 +8,15 @@ npx agents-token-tracker
 
 Setup, commands, several computers and what is stored: [npm/README.md](npm/README.md).
 
+## Using the dashboard
+
+- **Overview** shows one detected account at a time. Choose a week window and use the arrows to compare earlier weeks. Chart settings switch between hours and days, individual intervals and a running total. Select an interval to see its sessions. Model mix shows the counts for each model.
+- **History** searches the selected range by project, device or model. Open a session for its token breakdown. Output already includes reasoning. The dashboard owner can export every matching session as CSV, including project and device names. Keep this file private. It omits titles, prompts and chats.
+- **Devices** shows the last recorded activity for each computer. A usage upload tells you when the tracker received data. A limit reading tells you when the tool measured it.
+- **Sources** lists tools that have reported usage or limits. Expand a device count to check its timestamps. Devices and Sources cover all dates and accounts visible to you.
+
+For ranges up to seven days, the second graph shows recorded limit readings. Codex shows the percentage left and Claude Code shows the percentage used. A gap means the tracker has no reading for that interval. Dollar amounts are estimates at API list prices. An unknown model shows “no price” and a total that includes unpriced tokens is partial.
+
 ## How it fits together
 
 - `plugin/`: reads the logs Claude Code and Codex already keep, and sends counts to the dashboard. Python 3.8+, standard library only.

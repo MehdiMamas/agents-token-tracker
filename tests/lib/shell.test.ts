@@ -8,6 +8,8 @@ import { currentTab, TABS, tabHref } from "@/lib/tabs";
 afterEach(() => vi.unstubAllGlobals());
 
 it("preserves the chosen account while navigating between sections", () => {
+  expect(TABS.map((t) => t.label)).toEqual(["Overview", "History", "Devices", "Sources"]);
+  expect(currentTab("/quality").href).toBe("/");
   for (const t of TABS) {
     expect(currentTab(t.href)).toBe(t);
     expect(tabHref(t.href, "?accounts=sample")).toBe(t.href + "?accounts=sample");
