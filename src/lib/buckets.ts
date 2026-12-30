@@ -77,6 +77,22 @@ export function chooseBy(requested: string | undefined, from: string, to: string
   return { by: "hour", note: null };
 }
 
+/** Whole UTC dates for the provider's daily counts, including dates missing from its report.
+ * Include at least half of the day's elapsed time, or today in a range running up to now. */
+export function accountDates(from: string, to: string, now: number): string[] {
+  const day = 24 * H, a = Date.parse(from), b = Math.min(Date.parse(to), now);
+  const dates: string[] = [];
+  if (a >= b) return dates;
+  for (let start = Math.floor(a / day) * day; start < b; start += day) {
+    const end = Math.min(start + day, now);
+    const today = start + day > now && b === now;
+    if (today || Math.min(end, b) - Math.max(start, a) >= (end - start) / 2) {
+      dates.push(new Date(start).toISOString().slice(0, 10));
+    }
+  }
+  return dates;
+}
+
 export function hoursBetween(from: string, to: string, tz = "UTC"): string[] {
   const out: string[] = [];
   for (let t = boundStart(from, tz), end = boundEnd(to, tz); t < end; t += H) out.push(`${hourIso(t)}:00:00Z`);

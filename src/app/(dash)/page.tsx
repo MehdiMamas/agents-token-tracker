@@ -1,6 +1,7 @@
 "use client";
 import { useDash } from "@/components/dashboard/state";
 import { WeekLabel } from "@/components/dashboard/week-label";
+import { AccountDays } from "@/components/usage/account-days";
 import { UsageChart } from "@/components/usage/chart";
 import { AccountLimits } from "@/components/usage/limits";
 import { DeviceSync, RecentSessions } from "@/components/usage/links";
@@ -10,7 +11,7 @@ import { periodName } from "@/lib/filters";
 import s from "@/components/usage/usage.module.css";
 
 export default function Home() {
-  const { data, error, refetch, range, tz, tool, loading, account } = useDash();
+  const { data, error, refetch, range, tz, tool, loading, account, filters } = useDash();
   if (!data && error) return (
     <div role="alert" className={s.card + " " + s.pad}>
       <h2>Could not load the dashboard.</h2>
@@ -33,6 +34,7 @@ export default function Home() {
         <ModelMix series={data.series} tool={tool} />
         <AccountLimits d={data} />
       </div>
+      <AccountDays d={data} account={account} filters={filters} />
       <div className={s.grid}>
         <RecentSessions d={data} />
         <DeviceSync d={data} />

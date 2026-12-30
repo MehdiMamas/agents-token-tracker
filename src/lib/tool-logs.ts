@@ -1,6 +1,7 @@
 // Uploads of the tools other than Claude Code. A log is stored in the same tables as a Claude transcript, under its own account: every page
 // shows one account at a time, so two tools' figures never meet. The account ids carry the tool's prefix, the answers "<tool id>:<answer id>".
 import { monthBounds } from "./account-plan";
+import { accountDates } from "./buckets";
 import { query } from "./db";
 import { BadRequest } from "./errors";
 import { dropKnownElsewhere, normalize, upsert, type Normalized } from "./ingest";
@@ -60,12 +61,8 @@ export type AccountDays = { days: (AccountDay & { logged: number })[]; since: st
  *  belongs to the range when at least half of its past hours do; today also belongs to every range that runs up to now. `since` is null while no computer has sent any total. */
 export async function loadAccountDays(account: string, from: string, to: string, now: Date): Promise<AccountDays> {
   const rows = await query<{ day: string; tokens: number }>("select to_char(day, 'YYYY-MM-DD') as day, tokens::float8 as tokens from codex_days where account = $1 order by day", [account]);
-  const a = Date.parse(from), b = Math.min(Date.parse(to), now.getTime());
-  const days = rows.filter((r) => {
-    const s = Date.parse(`${r.day}T00:00:00Z`), e = Math.min(s + DAY, now.getTime());
-    const today = s + DAY > now.getTime() && b === now.getTime();
-    return e > s && b > a && (today || Math.min(e, b) - Math.max(s, a) >= (e - s) / 2);
-  });
+  const dates = new Set(accountDates(from, to, now.getTime()));
+  const days = rows.filter((r) => dates.has(r.day));
   if (!days.length) return { days: [], since: rows[0]?.day ?? null };
   const logged = new Map((await query<{ day: string; n: number }>(
     `select to_char(ts at time zone 'UTC', 'YYYY-MM-DD') as day, sum(input_tokens + output_tokens + cache_read_tokens + cache_write_tokens)::float8 as n from messages
