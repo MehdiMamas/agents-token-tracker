@@ -1,4 +1,5 @@
 "use client";
+import { AgentView } from "@/components/dashboard/agent-view";
 import { AccountDays } from "@/components/dashboard/account-days";
 import { KpiTiles } from "@/components/dashboard/kpi-tiles";
 import { LimitsStrip } from "@/components/dashboard/limits";
@@ -37,6 +38,7 @@ export default function Home() {
   return (
     <div className="flex flex-col gap-4 transition-opacity">
       <WeekLabel />
+      <AgentView d={data}>
       <LimitsStrip />
       <AccountDays />
       {otherTool && account ? <PlanWorth key={account} account={account} /> : null}
@@ -48,6 +50,7 @@ export default function Home() {
           <MainChart d={data} />
         </>
       )}
+      </AgentView>
     </div>
   );
 }

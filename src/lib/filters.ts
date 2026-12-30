@@ -67,7 +67,9 @@ export const effectivePctWindow = (window: PctWindow, plan: string | null | unde
 
 export function normalizeRequest(x: unknown): Omit<DashboardRequest, "ifVersion"> {
   const o = isObj(x) ? x : {};
+  const compare = normalizeAccountSpec(o.compare);
   return {
+    ...(compare?.includes(",") ? { compare } : {}),
     filters: normalizeFilters(o.filters), range: normalizeRange(o.range), by: normalizeBy(o.by), metric: normalizeMetric(o.metric),
     pctWindow: normalizePctWindow(o.pctWindow), account: normalizeAccountSpec(o.account), tz: normalizeTz(o.tz),
   };

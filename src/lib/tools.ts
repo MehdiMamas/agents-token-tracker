@@ -8,6 +8,8 @@ export type Tool = {
   name: string;
   /** Who answers in a chat, and whose name the account group carries. */
   short: string;
+  /** Stable across agent selection, dates and the order accounts were discovered. */
+  color: string;
   /** Starts the tool's account ids: 16 hex digits, never changed once used. Claude Code has none, its ids are plain hashes. */
   prefix: string | null;
   /** Who makes the models, and what the person pays them for: "ChatGPT" in "ChatGPT Plus". */
@@ -20,11 +22,11 @@ export type Tool = {
 };
 
 export const CLAUDE: Tool = {
-  id: "claude", name: "Claude Code", short: "Claude", prefix: null, maker: "Anthropic", plan: "Claude", countsDown: false,
+  id: "claude", name: "Claude Code", short: "Claude", color: "var(--tier-opus)", prefix: null, maker: "Anthropic", plan: "Claude", countsDown: false,
   plans: ["pro", "max5", "max20", "api", "other"], planOf: () => "other",
 };
 export const CODEX: Tool = {
-  id: "codex", name: "Codex", short: "Codex", prefix: "c0dec0dec0dec0de", maker: "OpenAI", plan: "ChatGPT", countsDown: true,
+  id: "codex", name: "Codex", short: "Codex", color: "#4161f7", prefix: "c0dec0dec0dec0de", maker: "OpenAI", plan: "ChatGPT", countsDown: true,
   plans: ["plus", "gptpro", "api", "other"], planOf: (w) => (/^pro/i.test(w) ? "gptpro" : /^plus$/i.test(w) ? "plus" : "other"),
 };
 export const TOOLS: Tool[] = [CLAUDE, CODEX];

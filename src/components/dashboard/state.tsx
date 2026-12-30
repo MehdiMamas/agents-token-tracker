@@ -1,6 +1,7 @@
 "use client";
 // Dashboard state the header and the Home body share. Range, measure and window live in the browser (localStorage
 // ctt.dashboard.v1), never in the URL; filters reset on every load (v4 SpecUiA2).
+import { useAgents } from "./agent-selection";
 import { useSearchParams } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import type { ByChoice, DashboardResponse, Facets, FilterState, Metric, PctWindow, RangeState } from "@/lib/dashboard-types";
@@ -69,7 +70,8 @@ export function DashboardProvider({ remembered, accounts, local = false, childre
   const filters = useMemo<FilterState>(() => ({ ...other, person }), [other, person]);
   const setFilters = useCallback((f: FilterState) => { setOther(f); setPicked({ account, values: f.person }); savePerson(account, f.person); }, [account]);
 
-  const body = JSON.stringify({ filters, range, by, metric, pctWindow, account, tz });
+  const { compare } = useAgents(account);
+  const body = JSON.stringify({ filters, range, by, metric, pctWindow, account, tz, compare });
   const [loaded, setLoaded] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [lastAt, setLastAt] = useState<number | null>(null);
@@ -91,7 +93,7 @@ export function DashboardProvider({ remembered, accounts, local = false, childre
     const ac = new AbortController();
     fetch("/api/dashboard", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body })
       .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`))))
-      .then((d: DashboardResponse | { unchanged: true } | null) => { setError(null); setLastAt(Date.now()); if (d && "facets" in d) { setFacets(d.facets); setData(d); } })
+      .then((d: DashboardResponse | { unchanged: true } | null) => { if (ac.signal.aborted) return; setError(null); setLastAt(Date.now()); if (d && "facets" in d) { setFacets(d.facets); setData(d); } })
       .catch((e: unknown) => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "Network error"); })
       .finally(() => { if (!ac.signal.aborted) setLoaded(body); });
     return () => ac.abort();
