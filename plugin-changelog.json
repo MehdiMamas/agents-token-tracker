@@ -1,5 +1,12 @@
 [
   {
+    "version": "1.25.2",
+    "date": "2026-12-30",
+    "notes": [
+      "The sign-in key is never passed on when a dashboard sends a request to another address, wherever that dashboard runs."
+    ]
+  },
+  {
     "version": "1.25.1",
     "date": "2026-12-30",
     "notes": [

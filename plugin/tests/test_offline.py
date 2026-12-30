@@ -326,5 +326,41 @@ class BehindAProxy(unittest.TestCase):
                 self.assertEqual(install.get_json(cfg["endpoint"] + "/api/whoami", "k"), {"code": "c"})
 
 
+class SentOnElsewhere(unittest.TestCase):
+    """urllib repeats the Authorization header at the address a redirect names, on any host: the key stays with the dashboard."""
+
+    def test_no_request_with_a_key_follows_a_redirect(self):
+        seen = []
+
+        class Web(http.server.BaseHTTPRequestHandler):  # stands in for the web proxy, so that made-up hosts can answer
+            def do_GET(self):
+                self.rfile.read(int(self.headers.get("content-length") or 0))
+                seen.append((self.path.split("/")[2], self.headers.get("Authorization")))
+                self.send_response(302)
+                self.send_header("Location", "http://elsewhere.example/")
+                self.end_headers()
+            do_POST = do_GET
+
+            def log_message(self, *args):
+                pass
+        server = http.server.HTTPServer(("127.0.0.1", 0), Web)
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        cfg = {"endpoint": "http://dashboard.example", "key": "k"}
+        calls = (lambda: install.get_json(cfg["endpoint"] + "/api/whoami", "k"), lambda: tracker.http_get(cfg, "/api/x"),
+                 lambda: tray.fetch_open_code(cfg["endpoint"], "k"), lambda: tracker._fetch_usage("k"))
+        with mock.patch.dict(os.environ, {"http_proxy": "http://127.0.0.1:%d" % server.server_port, "no_proxy": "", "NO_PROXY": ""}), \
+                mock.patch.object(tracker, "USAGE_URL", cfg["endpoint"] + "/usage"), mock.patch.object(tracker.time, "sleep", lambda s: None):
+            for call in calls:
+                with self.assertRaisesRegex(urllib.error.HTTPError, "302.*elsewhere.example.*not followed"):
+                    call()
+            with self.assertRaisesRegex(RuntimeError, "HTTP 302"):
+                tracker.post(cfg, {})
+            self.assertEqual(tracker.limit_reset_call(cfg, "POST", {})[0], 302)
+        self.assertEqual(set(seen), {("dashboard.example", "Bearer k")})
+
+
+
 if __name__ == "__main__":
     unittest.main()
