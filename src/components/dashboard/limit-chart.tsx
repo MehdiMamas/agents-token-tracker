@@ -20,12 +20,19 @@ const pct = (v: number) => `${Number(v.toFixed(2))}%`;
 const observed = (r: LimitReading, down: boolean) => `${pct(r.used)} used${down ? ` · ${pct(100 - r.used)} left` : ""}`;
 const label = (t: string, tz: string) => t.length === 10 ? dayLabelLocal(t + "T00:00:00Z", "UTC") : hourLabel(t, tz);
 
-/** A step connects adjacent observations only within one reported window.
- * A lower reading can also mean an early reset, even with the same end time. */
+/** Codex reset times can drift slightly, and slide with every unused reading.
+ * Never bridge a missing bucket, a drop in use or the previous reset. */
+export function sameWindow(a?: LimitReading, b?: LimitReading): boolean {
+  if (!a || !b || a.name !== b.name || b.used < a.used) return false;
+  const end = Date.parse(a.resetsAt);
+  if (Date.parse(b.capturedAt) >= end) return false;
+  return (a.used === 0 && b.used === 0) || Math.abs(Date.parse(b.resetsAt) - end) <= 5 * 60_000;
+}
+
 function steps(rows: { r?: LimitReading }[], points: readonly { x: number | null; y: number | null }[]) {
   return points.map((p, i) => {
     const a = rows[i - 1]?.r, b = rows[i]?.r, prev = points[i - 1];
-    if (!a || !b || a.resetsAt !== b.resetsAt || b.used < a.used || Date.parse(b.capturedAt) >= Date.parse(a.resetsAt)) return "";
+    if (!sameWindow(a, b)) return "";
     if (prev.x == null || prev.y == null || p.x == null || p.y == null) return "";
     return `M${prev.x},${prev.y}H${p.x}V${p.y}`;
   }).join("");
@@ -76,7 +83,7 @@ export function LimitChart({ d, ticks, tickText, bars, table, syncId }: Props) {
         </select>
       </div>
       <p className="my-2 text-xs text-muted-foreground">
-        Account-wide · Last reading per {by} · Gaps mean no reading · {tz}
+        Account-wide · Last reading per {by} · Missing dots mean no reading · {tz}
       </p>
       {table ? (
         <div className="max-h-72 overflow-auto rounded-md border">
