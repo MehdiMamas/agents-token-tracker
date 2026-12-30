@@ -25,7 +25,8 @@ export async function POST(req: Request) {
     const bounds = sessionBounds(range.from, range.to, tz, raw.bucket);
     if (!bounds) return json({ error: "invalid session interval" }, 400, NO_STORE);
     const [from, to] = bounds;
-    const data = await runHeavy(() => loadSessionPage({ from, to, account: selected, viewer: scope, filters }, query, page));
+    const me = who.person.viewOnly ? null : who.person.id;
+    const data = await runHeavy(() => loadSessionPage({ from, to, account: selected, viewer: scope, filters, me }, query, page));
     return json(data, 200, NO_STORE);
   } catch (e) {
     return failed(e, "read failed", NO_STORE);

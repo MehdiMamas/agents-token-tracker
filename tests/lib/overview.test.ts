@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { limitText, selectedLimits } from "@/components/usage/limits";
+import { limitText, reportedAt, selectedLimits } from "@/components/usage/limits";
 import { DeviceSync, RecentSessions } from "@/components/usage/links";
 import { cachedInput, ModelMix, OverviewTotals, totalsByModel } from "@/components/usage/summary";
 import { amount, usageSeries } from "@/components/usage/series";
@@ -11,7 +11,6 @@ import { sessionBounds } from "@/lib/buckets";
 import { normalizeRange, resolveRange, shiftRange } from "@/lib/filters";
 
 vi.mock("@/components/dashboard/state", () => ({ useDash: () => ({ tool: CODEX, tz: "UTC", account: "sample" }) }));
-vi.mock("@/components/spend/drawer", () => ({ SessionDrawer: () => null }));
 
 const totals = { tokens: 125, input: 25, cache_read: 60, cache_write: 15, output: 25, cost: 2, messages: 5, sessions: 2 } as Totals;
 const point: SeriesPoint = {
@@ -104,7 +103,7 @@ it("opens only recent session summaries, without previews or ids in links", () =
   const html = renderToStaticMarkup(createElement(RecentSessions, { d: { ...d, sessions: { latest, top: [] } } }));
   expect(html.match(/<button/g)).toHaveLength(4);
   expect(html).toContain("Example 0");
-  expect(html).toContain("accounts=sample");
+  expect(html).toContain("/history?accounts=sample");
   expect(html).not.toMatch(/Example 4|hidden prompt|private-|\$0/);
 });
 
@@ -114,4 +113,31 @@ it("uses device upload times for computers in the selection and avoids claiming 
   const html = renderToStaticMarkup(createElement(DeviceSync, { d: { ...d, pcs, pcUsage } }));
   for (const s of ["Laptop", "Workstation", "Oct 1 11:00", "Unknown", "accounts=sample"]) expect(html).toContain(s);
   expect(html).not.toMatch(/Online|Synced|Other/);
+});
+
+it("folds the smaller models at seven, keeping every segment and the exact sum", () => {
+  const renderMix = (n: number) => {
+    const models = Object.fromEntries(Array.from({ length: n }, (_, i) => ["model-" + i, { tokens: n - i, cost: 0 }]));
+    return renderToStaticMarkup(createElement(ModelMix, { series: [{ models }], tool: CODEX }));
+  };
+  expect(renderMix(6).match(/<li /g)).toHaveLength(6);
+  expect(renderMix(6)).not.toContain("more models");
+  const html = renderMix(7);
+  expect(html.match(/<li /g)).toHaveLength(4);
+  expect(html.match(/<i /g)).toHaveLength(7);
+  expect(html).toContain("3 more models");
+  expect(html).toContain('aria-expanded="false"');
+  expect(html).toContain('title="6">6<');
+  expect(html).toContain(">21%<");
+});
+
+it("shows a phone-readable age after five minutes and dates past readings", () => {
+  const capturedAt = "2026-11-16T09:00:00Z", now = Date.parse(capturedAt);
+  const w = { status: "live", capturedAt, pct: 0 } as DashboardWindow;
+  expect(reportedAt(w, now + 299_999, "UTC")).toBeNull();
+  expect(reportedAt(w, now + 300_000, "UTC")).toBe("5 min ago");
+  expect(reportedAt(w, now + 7_200_000, "UTC")).toBe("2 h ago");
+  expect(reportedAt({ ...w, status: "ended" }, now, "UTC")).toBe("Nov 16 09:00");
+  expect(reportedAt({ ...w, capturedAt: null }, now, "UTC")).toBeNull();
+  expect(reportedAt({ ...w, pct: null }, now, "UTC")).toBeNull();
 });

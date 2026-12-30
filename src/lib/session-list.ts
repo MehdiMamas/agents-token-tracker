@@ -1,6 +1,11 @@
 export const SESSION_PAGE_SIZE = 50;
-export type SessionWire = { session_id: string; pc: string; person: string; project: string; otherProjects: number; started: string | null; last_active: string | null; tokens: number };
-export type SessionPage = { total: number; rows: SessionWire[] };
+export type TokenCounts = { input: number; cache_read: number; cache_write: number; output: number; thinking: number };
+export type SessionWire = {
+  session_id: string; pc: string; person: string; project: string; otherProjects: number;
+  started: string | null; last_active: string | null; models: string[]; tokens: number; cost: number;
+  counts: TokenCounts | null; own: boolean;
+};
+export type SessionPage = { total: number; tokens: number; cost: number; incomplete: boolean; rows: SessionWire[] };
 
 type Row = { project: string; pc: string };
 

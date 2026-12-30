@@ -158,7 +158,7 @@ describe("read routes", () => {
     const res = await search(send(path, { ...params, filters: { pc: ["pc-2"] } }));
     expect(res.headers.get("cache-control")).toBe("no-store");
     const result = await res.json();
-    expect(result).toEqual({ total: 1, rows: [expect.objectContaining({ session_id: "s1", pc: "pc-2", tokens: 5300 })] });
+    expect(result).toMatchObject({ total: 1, tokens: 5300, rows: [{ session_id: "s1", pc: "pc-2", tokens: 5300, own: true }] });
     expect(result.rows[0]).not.toHaveProperty("first_prompt");
     expect((await (await search(send(path, params))).json()).total).toBe(2);
     const detail = async (pc: string) => session(get(`/api/session/s1?pc=${pc}`), ctx("s1"));

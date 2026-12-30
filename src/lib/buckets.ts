@@ -27,14 +27,19 @@ export const rangeIso = (from: string, to: string, tz = "UTC"): [string, string]
  * and last bars of a provider week can cover just part of a local day. */
 export function sessionBounds(from: string, to: string, tz: string, bucket?: unknown): [string, string] | null {
   if (bucket === undefined) return rangeIso(from, to, tz);
-  if (typeof bucket !== "string") return null;
-  const hour = /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(bucket);
+  if (!isSessionBucket(bucket)) return null;
+  const hour = bucket.length > 10;
   const key = hour ? bucket.slice(0, 13) : bucket;
-  if ((!hour && key.length !== 10) || !isBound(key)) return null;
   const start = boundStart(key, tz);
   const a = Math.max(boundStart(from, tz), start);
   const b = Math.min(boundEnd(to, tz), hour ? start + H : boundEnd(key, tz));
   return a < b ? [new Date(a).toISOString(), new Date(b).toISOString()] : null;
+}
+
+export function isSessionBucket(bucket: unknown): bucket is string {
+  if (typeof bucket !== "string") return false;
+  if (bucket.length === 10) return isBound(bucket);
+  return /^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(bucket) && isBound(bucket.slice(0, 13));
 }
 
 /** Same start, end + 1 h: a reset can land up to 30 min after the rounded range end. */

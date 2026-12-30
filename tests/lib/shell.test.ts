@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { isSessionBucket } from "@/lib/buckets";
 import { clearFilters } from "@/lib/filters";
 import { rangeCaption } from "@/lib/range-pick";
 import { forgetSelections, restoreSelection, saveSelection, selectionKey, storedSelection } from "@/lib/tab-selection";
@@ -12,8 +13,15 @@ it("preserves the chosen account while navigating between sections", () => {
     expect(tabHref(t.href, "?accounts=sample")).toBe(t.href + "?accounts=sample");
     expect(tabHref(t.href, "")).toBe(t.href);
   }
-  expect(currentTab("/spend/detail").label).toBe("History");
+  expect(currentTab("/spend/detail").href).toBe("/history");
   expect(currentTab("/unrelated").label).toBe("Overview");
+});
+
+it("carries only a valid day or UTC hour through an old session link", () => {
+  for (const b of ["2026-12-01", "2026-12-01T23:00:00Z"]) expect(isSessionBucket(b)).toBe(true);
+  for (const b of ["2026-12-01T23", "2026-12-01T24:00:00Z", "2026-12-42", ["2026-12-01"], "private", null]) {
+    expect(isSessionBucket(b)).toBe(false);
+  }
 });
 
 it("keeps a week, its period and the filters in this tab for this viewer and account only", () => {

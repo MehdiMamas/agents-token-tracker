@@ -1,5 +1,6 @@
 // Shapes shared by the dashboard route, SQL and screens (v4 HelperBranches13, "dashboard-types.ts").
 import type { AccountInfo } from "./accounts-shared";
+import type { SessionWire } from "./session-list";
 import type { TIERS } from "./session-view";
 
 export const FACETS = ["person", "pc", "project", "category", "model", "kind"] as const;
@@ -65,7 +66,7 @@ export type SessionDetail = {
 
 export type LimitReading = { t: string; name: string; used: number; peak: number; capturedAt: string; resetsAt: string };
 
-type DashboardSession = Omit<SessionRow, "id" | "last"> & { session_id: string; last_active: string | null; models: string[] };
+type DashboardSession = Omit<SessionRow, "id" | "last"> & SessionWire;
 
 export type DashboardWindow = {
   name: string; label: string; status: "none" | "expired" | "live" | "ended";
