@@ -168,7 +168,7 @@ it("never serves prompts from the warmed owner's dashboard and respects a narrow
   const history = await search(new Request(address("session-search"), {
     method: "POST", headers: bearer(key), body: JSON.stringify({ account, range: { from: "2026-11-02", to: "2026-11-02" }, query: "", page: 0 }),
   }));
-  expect(await history.json()).toMatchObject({ total: 1, rows: [{ session_id: "s1", pc: "pc1" }] });
+  expect(await history.json()).toMatchObject({ total: 1, rows: [{ session_id: "s1", pc: "pc1", own: false }] });
   const res = await detail(request("session/s1", "GET", bearer(key)), { params: Promise.resolve({ id: "s1" }) });
   expect(await res.json()).toMatchObject({ first_prompt: null, tokens: 150 });
   expect(await (await read(owner)).text()).toContain("Synthetic preview");

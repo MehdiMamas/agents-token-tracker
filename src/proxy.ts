@@ -12,7 +12,7 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
   if (pathname === "/auth/open") return view ? viewForbidden() : NextResponse.next();
-  if (view && (!["GET", "HEAD"].includes(req.method) || !["/", "/spend", "/quality", "/machines", "/login"].includes(pathname))) return viewForbidden();
+  if (view && (!["GET", "HEAD"].includes(req.method) || !["/", "/history", "/spend", "/quality", "/machines", "/login"].includes(pathname))) return viewForbidden();
 
   const key = keyFromCookieHeader(req.headers.get("cookie"));
   if ((view || key) && (await authForKey(view || key))) return NextResponse.next();

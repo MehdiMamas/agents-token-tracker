@@ -62,6 +62,8 @@
 }
 .model:last-child { border: 0; }
 .model .muted { text-align: right; }
+.more { width: 100%; border-top: 1px solid var(--border); color: var(--brand); text-align: left; }
+.more:hover { background: var(--muted); }
 .chip {
   display: grid;
   place-items: center;

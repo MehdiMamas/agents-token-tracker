@@ -87,11 +87,12 @@ export function DashboardProvider({ viewer, remembered, accounts, local = false,
 
   const body = JSON.stringify({ filters, range, by, metric, pctWindow, account, tz });
   // Never put one account's limits or facets under another account's heading while switching.
-  const [result, setResult] = useState<{ key: string; data: DashboardResponse } | null>(null);
-  const data = result?.key === key ? result.data : null;
-  const facets = data?.facets ?? null;
+  const [result, setResult] = useState<{ key: string; body: string; data: DashboardResponse } | null>(null);
   const [loaded, setLoaded] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // On a failed refresh only keep numbers for the very same selection.
+  const data = result?.key === key && (!error || result.body === body) ? result.data : null;
+  const facets = data?.facets ?? null;
   const [lastAt, setLastAt] = useState<number | null>(null);
   const [tick, setTick] = useState(0);
   const [stopPoll, setStopPoll] = useState(false);
@@ -110,12 +111,16 @@ export function DashboardProvider({ viewer, remembered, accounts, local = false,
     if (!hydrated) return;
     const ac = new AbortController();
     fetch("/api/dashboard", { method: "POST", signal: ac.signal, headers: { "content-type": "application/json" }, body })
-      .then(async (r) => (r.ok ? r.json() : Promise.reject(new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`))))
+      .then(async (r) => {
+        if (r.ok) return r.json();
+        if (!ac.signal.aborted && (r.status === 401 || r.status === 403)) setResult(null);
+        throw new Error(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `HTTP ${r.status}`);
+      })
       .then((d: DashboardResponse | { unchanged: true } | null) => {
         if (ac.signal.aborted) return;
         setError(null);
         setLastAt(Date.now());
-        if (d && "facets" in d) setResult({ key, data: d });
+        if (d && "facets" in d) setResult({ key, body, data: d });
       })
       .catch((e: unknown) => { if (!ac.signal.aborted) setError(e instanceof Error ? e.message : "Network error"); })
       .finally(() => { if (!ac.signal.aborted) setLoaded(body); });

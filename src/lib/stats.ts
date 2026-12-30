@@ -1,7 +1,7 @@
 // Breakdown rows: fold the long tail into one "Other (N)" row (v4 SpecAlg7). The SQL that feeds it lives in the stats loaders below.
 import { modelKey, sortModels } from "./model-names";
 import { TIERS } from "./tiers";
-import { SESSION_PAGE_SIZE, type SessionPage } from "./session-list";
+import { SESSION_PAGE_SIZE, type SessionPage, type TokenCounts } from "./session-list";
 import { acctCond } from "./account-sql";
 import { accountIds } from "./accounts-shared";
 import { TOOLS, toolOf } from "./tools";
@@ -186,7 +186,13 @@ export function tierShares(rows: { tier: string | null; cost: number; tokens: nu
   return out;
 }
 
+// Same four normalized parts at both entry points. Reasoning is a subset of output.
+const SESSION_COUNTS = `jsonb_build_object(
+  'input', sum(m.input_tokens), 'cache_read', sum(m.cache_read_tokens),
+  'cache_write', sum(m.cache_write_tokens), 'output', sum(m.output_tokens), 'thinking', sum(m.thinking_tokens))`;
+
 export type ListedSession = {
+  counts: TokenCounts | null; own: boolean;
   id: string; pc: string; person: string; project: string; otherProjects: number; started: string | null; last: string | null;
   cost: number; tokens: number; messages: number; subagents: number; kind: string | null; category: string | null; first_prompt: string | null; byTier: TierSplit; models: string[];
 };
@@ -202,14 +208,15 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
   const rank = order === "top" ? `${metric} desc, last desc` : "last desc";
   const rows = await query<Record<string, unknown>>(
     // top is one hashed scan; parts and subagent counts scan only the winners' rows (a distinct count inside the scan would sort every row and spill, and a CTE read twice is stored whole)
-    `with top as (select m.pc, ${ROOT} root, max(m.person) person, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, max(m.ts) as last, min(m.ts) as first, count(*) filter (where ${MSG}) messages
+    `with top as (select m.pc, ${ROOT} root, max(m.person) person, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, max(m.ts) as last, min(m.ts) as first, count(*) filter (where ${MSG}) messages,
+             ${SESSION_COUNTS} counts
              from messages m where ${where} group by 1,2 order by ${rank} limit ${n}),
      pt0 as (select m.pc, ${ROOT} root, ${maskCol(v, "m.project")} project, ${SPLIT_TIER} tier, sum(m.cost_usd) cost, sum(${TOKENS}) tokens, array_agg(distinct m.session_id) sids, array_agg(distinct ${maskCol(v, "m.model")}) models
              from messages m join top t on t.pc = m.pc and t.root = ${ROOT} where ${where} group by 1,2,3,4),
      pt as (select pc, root, project, tier, cost, tokens, models from pt0),
      sub as (select pc, root, count(distinct sid) n from pt0, unnest(sids) sid where sid <> root and sid not like 'mr:%' group by 1,2)
      select ${maskSessionId(v, "t.root", "t.pc", "t.person")} id, ${maskPc(v, "t.pc", "t.person")} pc, ${maskPerson(v, "t.person")} person, t.person raw_person,
-       t.cost::float8 cost, t.tokens::float8 tokens, t.messages::int messages, coalesce(sb.n, 0)::int subagents, ${iso("t.last")} last,
+       t.counts, t.cost::float8 cost, t.tokens::float8 tokens, t.messages::int messages, coalesce(sb.n, 0)::int subagents, ${iso("t.last")} last,
        ${iso("coalesce(s.first_ts, t.first)")} started, s.agent_kind kind, s.category category, coalesce(s.title, s.first_prompt) prompt,
        (select coalesce(jsonb_agg(jsonb_build_object('project', p.project, 'tier', p.tier, 'cost', p.cost, 'tokens', p.tokens, 'models', p.models)), '[]'::jsonb) from pt p where p.pc = t.pc and p.root = t.root) parts
      from top t left join sessions s on s.pc = t.pc and s.session_id = t.root left join sub sb on sb.pc = t.pc and sb.root = t.root
@@ -219,18 +226,20 @@ export async function loadSessions(f: StatsScope, order: "top" | "latest", metri
     const parts = r.parts as Part[];
     const { project, otherProjects } = pickSessionProject(parts.map((p) => ({ key: p.project, cost: Number(p.cost) })), persons);
     const mine = f.me != null && r.raw_person === f.me;
+    const masked = v?.mode === "own" && r.raw_person !== v.id;
     return {
       id: String(r.id), pc: String(r.pc), person: String(r.person), project, otherProjects, started: (r.started as string) ?? null, last: (r.last as string) ?? null,
       cost: num(r.cost), tokens: num(r.tokens), messages: num(r.messages), subagents: num(r.subagents), kind: (r.kind as string) ?? null, category: (r.category as string) ?? null,
       first_prompt: mine && r.prompt ? String(r.prompt).slice(0, PROMPT_LEN) : null, // shortcut: "equals the viewer" read as the signed-in person, golden settles it
-      models: v?.mode === "own" && r.raw_person !== v.id ? [] : sortModels(parts.flatMap((p) => p.models.map(modelKey))),
+      counts: masked ? null : r.counts as TokenCounts, own: !masked && mine,
+      models: masked ? [] : sortModels(parts.flatMap((p) => p.models.map(modelKey))),
       byTier: tierShares(parts.map((p) => ({ tier: p.tier, cost: Number(p.cost), tokens: Number(p.tokens) }))),
     };
   });
 }
 
-/** Search the selected range once. Match a root on any of its messages, but
- * keep all of its in-scope tokens. Only return sessions the viewer can open. */
+/** Match a root on any of its messages, but count all of its in-scope tokens.
+ * Aggregate the full result before paging. Only load models and token parts for this page. */
 export async function loadSessionPage(f: StatsScope, queryText: string, page: number): Promise<SessionPage> {
   const a = new Args(), where = await buildWhere(f, a);
   const own = f.viewer?.mode === "own" ? ` and m.person = ${a.add(f.viewer.id)}` : "";
@@ -241,22 +250,35 @@ export async function loadSessionPage(f: StatsScope, queryText: string, page: nu
     `with parts as (
        select m.pc, ${ROOT} root, ${project} project, max(m.person) person, min(m.ts) started,
          max(m.ts) last, sum(${TOKENS}) tokens, sum(m.cost_usd) cost,
+         bool_or(${TOKENS} > 0 and m.cost_usd = 0) incomplete,
          bool_or(strpos(translate(lower(m.model), '. ', '--'), translate(${term}, '. ', '--')) > 0) model_hit
        from messages m where ${where}${own} group by 1,2,3
      ), matches as (
        select pc, root, max(person) person, min(started) started, max(last) last, sum(tokens)::float8 tokens,
+         sum(cost)::float8 cost, bool_or(incomplete) incomplete,
          (array_agg(project order by project = '${NO_PROJECT}', cost desc, project))[1] project,
          greatest(0, count(*) filter (where project <> '${NO_PROJECT}') - 1)::int others
        from parts group by pc, root
        having ${term} = '' or strpos(lower(pc), ${term}) > 0 or bool_or(strpos(lower(project), ${term}) > 0 or model_hit)
      ), page as (
        select * from matches order by last desc, root, pc limit ${SESSION_PAGE_SIZE} offset ${offset}
+     ), details as (
+       select m.pc, ${ROOT} root, array_agg(distinct m.model) models, ${SESSION_COUNTS} counts
+       from messages m join page p on p.pc = m.pc and p.root = ${ROOT}
+       where ${where}${own} group by 1,2
      )
-     select (select count(*)::int from matches) total,
-       coalesce(jsonb_agg(jsonb_build_object(
+     select count(*)::int total, coalesce(sum(tokens), 0)::float8 tokens,
+       coalesce(sum(cost), 0)::float8 cost, coalesce(bool_or(incomplete), false) incomplete,
+       (select coalesce(jsonb_agg(jsonb_build_object(
          'pc', pc, 'session_id', root, 'person', person, 'project', project, 'otherProjects', others,
-         'tokens', tokens, 'started', ${iso("started")}, 'last_active', ${iso("last")}
-       ) order by last desc, root, pc), '[]'::jsonb) rows from page`, a.list);
+         'tokens', tokens, 'cost', cost, 'models', models, 'counts', counts,
+         'started', ${iso("started")}, 'last_active', ${iso("last")}
+       ) order by last desc, root, pc), '[]'::jsonb) from page join details using (pc, root)) rows
+     from matches`, a.list);
+  for (const row of result.rows) {
+    row.models = sortModels(row.models.map(modelKey));
+    row.own = f.me != null && row.person === f.me;
+  }
   return result;
 }
 

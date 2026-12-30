@@ -28,13 +28,16 @@ export function TabNav() {
 }
 
 export function PageTitle() {
-  const { data, viewOnly } = useDash();
+  const { data, viewOnly, error, refetch } = useDash();
   const tab = currentTab(usePathname());
   return (
     <div className="min-w-0">
       <h1 className="page-heading">{tab.title}</h1>
       <div className="mt-[5px] flex min-h-5 flex-wrap items-center gap-2 text-[.8125rem] text-muted-foreground">
         {data && <span data-testid="range-caption">{rangeCaption(data.range)}</span>}
+        {data && error && (
+          <button type="button" className="text-crit underline sm:hidden" onClick={refetch}>Update failed · Retry</button>
+        )}
         {viewOnly && <span className="rounded-md bg-brand-soft px-2 py-1 text-xs font-medium text-brand">View only</span>}
       </div>
     </div>

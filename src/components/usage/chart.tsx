@@ -104,7 +104,7 @@ export function UsageChart({ d }: { d: DashboardResponse }) {
   const fmt = (v: number, exact = false) =>
     metric === "cost" ? estimate(v, 0, false) : metric === "pct" ? fmtPct(v) : exact ? int(v) : compact(v);
   const total = (row: Row, exact = false) => row.total === null ? "Upcoming" : row.unknown && !row.total ? "no price" : fmt(row.total, exact);
-  const open = (t: string) => router.push(sectionLink("/spend", account, t));
+  const open = (t: string) => router.push(sectionLink("/history", account, t));
   const line = (key?: string) => rows.map((r, i) => r.total === null ? "" :
     (i ? "L" : "M") + (i + .5) + " " + (100 - 100 * (key ? amount(r, key) : r.total) / top)).join("");
   const titleHint = table ? "Exact values" : chart.shape === "line" ? "Select a point for sessions" : "Select a bar for sessions";

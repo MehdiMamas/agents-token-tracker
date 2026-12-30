@@ -1,0 +1,72 @@
+.filters, .stats, .pages { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.filters, .stats { justify-content: space-between; }
+.filters input {
+  width: min(100%, 218px);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-weight: 500;
+}
+.stats { padding: 0 23px 15px; }
+.pages { justify-content: flex-end; font-variant-numeric: tabular-nums; }
+.pages button, .close {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  flex: none;
+}
+.pages button { border: 1px solid var(--border); color: var(--brand); }
+.pages button:disabled { opacity: .45; }
+.pages button:enabled:hover, .close:hover { background: var(--muted); }
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: #0d153c60;
+  backdrop-filter: blur(3px);
+}
+.dialog[role="dialog"] {
+  position: fixed;
+  z-index: 61;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(455px, 92%);
+  max-height: 92dvh;
+  padding: 27px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 17px;
+  box-shadow: 0 12px 60px #0002;
+  font-variant-numeric: tabular-nums;
+}
+.close { color: var(--muted-foreground); }
+.item, .dialog li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.item, .part, .reason { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.item strong { text-align: right; max-width: 68%; }
+.part strong { margin-left: auto; }
+.part small { width: 36px; text-align: right; }
+.reason { padding: 0 46px 0 12px; color: var(--muted-foreground); font-size: 12px; }
+.note {
+  padding: 16px 20px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  margin-top: 18px;
+}
+.chat { margin-top: 18px; }
+.chat [data-testid="chat-scroll"] { height: 50dvh; }
+@media (max-width: 710px) {
+  .stats { padding: 0 16px 15px; }
+  .filters input { flex: 1; min-width: 0; font-size: 16px; }
+  .pages small { display: none; }
+  .dialog[role="dialog"] { padding: 20px; }
+  .note { font-size: 13px; }
+  .filters input::placeholder { font-size: 13px; }
+}

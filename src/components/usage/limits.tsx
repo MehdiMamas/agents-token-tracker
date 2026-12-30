@@ -5,7 +5,7 @@ import { useDash } from "@/components/dashboard/state";
 import { accountLabel } from "@/lib/accounts-shared";
 import type { DashboardResponse, DashboardWindow, RangeState } from "@/lib/dashboard-types";
 import { boundEnd } from "@/lib/buckets";
-import { shownWindows } from "@/lib/limit-math";
+import { ago, shownWindows } from "@/lib/limit-math";
 import { stamp } from "@/lib/spend-format";
 import { isClaudeAccount } from "@/lib/tools";
 import s from "./usage.module.css";
@@ -31,10 +31,19 @@ export function selectedLimits(d: DashboardResponse, range: RangeState) {
   return shownWindows([...windows.values()], plan, selected === "five_hour" && ended);
 }
 
+/** A live reading may have been reported hours ago. Never label a past week as current. */
+export function reportedAt(w: DashboardWindow, now: number, tz: string): string | null {
+  if (!w.capturedAt || w.pct == null || w.status === "none") return null;
+  const age = now - Date.parse(w.capturedAt);
+  if (w.status !== "live" || age < 0) return stamp(w.capturedAt, tz);
+  return age >= 5 * 60_000 ? ago(age) : null;
+}
+
 function Window({ w, down, now, tz, mixed }: { w: DashboardWindow; down: boolean; now: number; tz: string; mixed: boolean }) {
   const past = w.status === "ended";
   const expired = w.status === "expired" || (!past && w.resetsAt && Date.parse(w.resetsAt) <= now);
   const used = expired || w.status === "none" ? null : w.pct;
+  const reported = reportedAt(w, now, tz);
   const fill = used == null ? 0 : down ? 100 - used : used;
   return (
     <div className={s.window} data-testid="limit-window">
@@ -47,6 +56,7 @@ function Window({ w, down, now, tz, mixed }: { w: DashboardWindow; down: boolean
         {w.resetsAt ? <>{past || expired ? "Reset " : "Resets "}<time dateTime={w.resetsAt}>{stamp(w.resetsAt, tz)}</time></> :
           past ? "No recorded reset" : "Waiting for a reading"}
       </small>
+      {reported && <small>Reported <time dateTime={w.capturedAt!}>{reported}</time></small>}
     </div>
   );
 }

@@ -102,7 +102,7 @@ export function BackButton() {
 export function MeasureBar({ header = false }: { header?: boolean }) {
   const page = usePathname();
   const { metric, setMetric, pctWindow, setPctWindow, data } = useDash();
-  if (header && page === "/") return null;
+  if (header && ["/", "/history", "/spend"].includes(page)) return null;
   // Hidden when no selected account has a 5-hour limit (Ultra): the % view is weekly only.
   const acc = data as { account?: PlanSource; multi?: { accounts: PlanSource[] } } | null;
   const showWindow = showPctWindow(acc?.account, acc?.multi?.accounts);

@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { TokenKinds } from "@/components/spend/drawer";
+import { TokenKinds } from "@/components/usage/session-details";
 import { query } from "@/lib/db";
 import { loadSessionDetail } from "@/lib/stats";
 import { freshDb, msg } from "./helpers-seed";

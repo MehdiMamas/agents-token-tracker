@@ -11,7 +11,7 @@ import s from "@/components/usage/usage.module.css";
 
 export default function Home() {
   const { data, error, refetch, range, tz, tool, loading, account } = useDash();
-  if (error) return (
+  if (!data && error) return (
     <div role="alert" className={s.card + " " + s.pad}>
       <h2>Could not load the dashboard.</h2>
       <p className={s.muted}>{error}</p>

@@ -81,7 +81,11 @@ export function ToolMark({ tool, color }: { tool: Tool; color?: string }) {
 
 export function ModelMix({ series, tool }: { series: Sample[]; tool: Tool }) {
   const [exact, setExact] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const sums = totalsByModel(series);
+  const extra = sums.length >= 7 ? sums.slice(4) : [];
+  const extraTokens = extra.reduce((n, [, count]) => n + count, 0);
+  const visible = extra.length && !expanded ? sums.slice(0, 4) : sums;
   const total = sums.reduce((n, [, count]) => n + count, 0);
   const share = (n: number) => (100 * n / total < 1 ? "<1%" : (100 * n / total).toFixed(0) + "%");
   return (
@@ -99,7 +103,7 @@ export function ModelMix({ series, tool }: { series: Sample[]; tool: Tool }) {
           ))}
         </div>
         <ul>
-          {sums.map(([key, count]) => (
+          {visible.map(([key, count]) => (
             <li className={s.model} key={key}>
               <span className={s.row}>
                 <ToolMark tool={tool} color={modelColor(key)} />
@@ -110,6 +114,15 @@ export function ModelMix({ series, tool }: { series: Sample[]; tool: Tool }) {
             </li>
           ))}
         </ul>
+        {!!extra.length && (
+          <button type="button" className={s.model + " " + s.more} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+            <span>{expanded ? "Show fewer ↑" : extra.length + " more models ↓"}</span>
+            {!expanded && <>
+              <span title={int(extraTokens)}>{exact ? int(extraTokens) : compact(extraTokens)}</span>
+              <span className={s.muted}>{share(extraTokens)}</span>
+            </>}
+          </button>
+        )}
       </> : <p className={s.muted}>No tokens in this range.</p>}
     </section>
   );
