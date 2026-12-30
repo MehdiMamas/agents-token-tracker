@@ -141,6 +141,11 @@ class Home {
   opens = async (key: string) => (await fetch(`http://127.0.0.1:${this.settings().port}/api/whoami`, { headers: { authorization: `Bearer ${key}` } })).ok;
 }
 
+/** Waits until a restore loads its file: it notes `resend` just before it asks the server to, and a moment later the server has begun. */
+async function loading(h: Home) {
+  while (!(h.settings() as Settings & { resend?: boolean }).resend) await new Promise((r) => setTimeout(r, 5));
+  await new Promise((r) => setTimeout(r, 100));
+}
 /** Another program that has this port. */
 const occupy = (port: number) => new Promise<() => void>((r) => { const s = createServer(); s.listen(port, "127.0.0.1", () => r(() => s.close())); });
 const freePort = () => new Promise<number>((r) => { const s = createServer(); s.listen(0, "127.0.0.1", () => { const { port } = s.address() as AddressInfo; s.close(() => r(port)); }); });
@@ -600,14 +605,14 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     const rows = Array.from({ length: 20_000 }, (_, i) => JSON.stringify({ pc: "old-mac", person: "bob", message_id: `m${i}`, session_id: "s", ts: "2026-12-01T10:00:00Z" }));
     writeFileSync(file, gzipSync(['{"format":"claude-token-tracker-backup","v":1,"owner":"bob"}', '{"table":"messages"}', ...rows, '{"table":"pcs"}', '{"pc":"old-mac","person":"bob"}', '{"table":"people"}', '{"id":"bob","name":"Bob","key_hash":"h1"}', ""].join("\n")));
     const done = h.cli(["restore", file, "--yes"]);
-    while (!h.beside("backups").length || !readdirSync(join(h.server, "backups")).some((f) => f.endsWith(".gz"))) await new Promise((r) => setTimeout(r, 10)); // from here on the backup is loaded
+    await loading(h);
     await h.sql(`insert into pcs (pc, person) values ('this-pc', '${owner}')`); // waits for it, as every query does
     expect((await done).code).toBe(0);
     expect(await h.sql("select pc, person from pcs order by pc")).toEqual([{ pc: "old-mac", person: "bob" }, { pc: "this-pc", person: "bob" }]);
   });
 
   it("a restore that is cut off, or stopped by another command, does not leave this computer's usage out", async () => {
-    const h = await running("cut-off"), big = h.file("big.gz"), backups = () => (existsSync(join(h.server, "backups")) ? readdirSync(join(h.server, "backups")) : []).filter((f) => f.endsWith(".gz")).length;
+    const h = await running("cut-off"), big = h.file("big.gz");
     const own = async () => (await h.stored()).filter((m) => m.startsWith("this-pc"));
     h.logs("a");
     await h.cli(["--yes", "--no-open"]);
@@ -615,13 +620,13 @@ if (process.env.DASH) { // the first random bytes give a key that starts with "-
     writeFileSync(big, gzipSync(['{"format":"claude-token-tracker-backup","v":1,"owner":"bob"}', '{"table":"messages"}', ...rows, '{"table":"people"}', '{"id":"bob","name":"Bob","key_hash":"h1"}', ""].join("\n")));
 
     const stopped = h.cli(["restore", big, "--yes"]);
-    while (!backups()) await new Promise((r) => setTimeout(r, 10)); // from here on the backup is loaded
+    await loading(h);
     expect((await h.cli(["stop"])).code).toBe(0);
     expect(await stopped).toMatchObject({ code: 0, out: expect.stringContaining("Restored 40001 rows.") });
     expect(await own()).toEqual(["this-pc a"]);
 
     const cut = h.cli(["restore", big, "--yes"]);
-    while (backups() < 2) await new Promise((r) => setTimeout(r, 10));
+    await loading(h);
     for (const p of commands) p.kill("SIGINT");
     expect((await cut).code).not.toBe(0);
     expect([(await h.stored()).length, await own(), await h.opens(h.settings().key)]).toEqual([40_000, [], true]); // the dashboard went on alone
