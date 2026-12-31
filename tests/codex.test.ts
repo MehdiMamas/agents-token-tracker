@@ -132,7 +132,11 @@ describe("codex account totals", () => {
     expect((await post(body({ account_days: [{ day: "2026-12-21", tokens: 5000 }, { day: "2026-12-22", tokens: 9000 }] }))).status).toBe(200);
     expect((await post(body({ messages: [], sessions: [], account_days: [{ day: "2026-12-22", tokens: 9500 }] }))).status).toBe(200);
     const d = await dash(ACC) as unknown as { accountDays: unknown; totals: { tokens: number } };
-    expect(d.accountDays).toEqual({ since: "2026-12-21", days: [{ day: "2026-12-21", tokens: 5000, logged: 0 }, { day: "2026-12-22", tokens: 9500, logged: 1100 }] });
+    const estimate = (n: number) => ({ usd: expect.closeTo(n * 0.00148 / 1100, 9), likelyModel: "gpt-6.2-sol", weak: false });
+    expect(d.accountDays).toEqual({ since: "2026-12-21", days: [
+      { day: "2026-12-21", tokens: 5000, logged: 0, estimate: estimate(5000) },
+      { day: "2026-12-22", tokens: 9500, logged: 1100, estimate: estimate(8400) },
+    ] });
     expect(d.totals.tokens).toBe(1100);
     await claude();
     expect(await dash(CLAUDE)).not.toHaveProperty("accountDays");

@@ -1,7 +1,7 @@
 // The payload /api/dashboard returns: one Promise.all of the loaders, then the percent view (v4 HelperBranches12, SpecApi).
 import bundle from "../generated/plugin-bundle.json";
 import { accountsInfo, listAccounts, resolveAccountParam, type AccountEntry } from "./accounts";
-import { loadAccountDays } from "./tool-logs";
+import { dashboardAccountDays } from "./codex-estimates";
 import { accountLabel, isMultiAccount, normalizeAccountSpec, UNKNOWN_ACCOUNT } from "./accounts-shared";
 import { isClaudeAccount } from "./tools";
 import { boundEnd, elapsedPrev, fiveHourHistoryIso, rangeIso } from "./buckets";
@@ -111,7 +111,7 @@ export async function loadDashboard(req: Omit<DashboardRequest, "ifVersion">, vi
     wantPast && !unknown && live === "week" ? pastWindowDetail(primary, "seven_day", iso(pastEnd), scope, now, fi, selected >= 0) : null,
     wantPast && !unknown && live === "5h" ? pastWindowDetail(primary, "five_hour", iso(pastEnd), scope, now, fi) : null,
     loadPcUsage(f), personNames(scope),
-    !isClaudeAccount(account) ? loadAccountDays(account, fi, ti, now) : null,
+    !isClaudeAccount(account) ? dashboardAccountDays(account, fi, ti, now, scope, req.filters) : null,
     multiSel || unknown || primary !== account ? undefined : loadLimitReadings(account, range, scope, now),
   ]);
   const facets = wireFacets(await loadFacets(f, names, metric));

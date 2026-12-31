@@ -29,7 +29,9 @@ const row = (html: string, n: number) => html.split('<time dateTime="' + day(n) 
 it("shows the exact local and OpenAI counts, with a nonnegative remainder and no invented model or price", () => {
   const html = render();
   expect(html).toContain("Cloud or other devices");
-  expect(html).toContain("no known model or price");
+  expect(html).toContain("No known price");
+  expect(html).toContain("no logged activity with a known API price");
+  expect(html).not.toContain("Likely");
   expect(html).not.toContain("$");
   expect(row(html, 3)?.match(/>1,500</g)).toHaveLength(2);
   expect(row(html, 3)).toContain(">0<");
@@ -37,6 +39,45 @@ it("shows the exact local and OpenAI counts, with a nonnegative remainder and no
   for (const count of ["300", "900", "0", "Above total"]) expect(row(html, 5)).toContain(">" + count + "<");
   expect(row(html, 5)).not.toContain("-600");
   expect(html).toContain("2.51K outside local logs");
+});
+
+it("rounds only after summing daily estimates and labels weaker guesses without adding a model to logged usage", () => {
+  const estimate = { usd: 10.49, likelyModel: "gpt-6.2-sol", weak: false };
+  const days = d.accountDays!.days.map((r) => r.day === day(3) ? { ...r, estimate } :
+    r.day === day(4) ? { ...r, estimate: { ...estimate, weak: true } } : r);
+  const html = render({ accountDays: { ...d.accountDays!, days } });
+  expect(html).toContain("Range estimate · partial");
+  expect(html).toContain("or the nearest priced activity");
+  expect(html).toContain("about $21");
+  expect(html.match(/about \$10/g)).toHaveLength(2);
+  expect(row(html, 3)).toContain("Likely GPT-6.2 Sol");
+  expect(row(html, 3)).not.toContain("Less certain");
+  expect(row(html, 4)).toContain("Less certain");
+  expect(row(html, 7)).toContain("No known price");
+  for (const n of [1, 2, 5, 6]) expect(row(html, n)).not.toContain("API estimate");
+  expect(html).not.toContain("10.49");
+});
+
+it("labels a sub-cent estimate and ties without implying a free day or a known model", () => {
+  const report = { since: day(7), days: [
+    { day: day(7), logged: 0, tokens: 1, estimate: { usd: .000001, likelyModel: null, weak: false } },
+  ] };
+  const html = render({ accountDays: report });
+  expect(html).toContain("under 1¢");
+  expect(html).toContain("No clear model");
+  expect(html).not.toContain("$0");
+  expect(html).not.toContain("Likely");
+});
+
+it("shows cents on small estimates and labels a complete range only once", () => {
+  const days = [1, 2, 3, 4, 5, 6, 7].map((n) => ({
+    day: day(n), logged: 0, tokens: 100, estimate: { usd: .25, likelyModel: "gpt-6.2-sol", weak: false },
+  }));
+  const html = render({ accountDays: { since: day(1), days } });
+  expect(html).toContain("Range estimate</small>");
+  expect(html).toContain("about $2");
+  expect(row(html, 1)).toContain("about 25¢");
+  expect(html).not.toContain("nearest priced activity");
 });
 
 it("distinguishes reported zero, missing, before reporting, partial and future UTC days", () => {
