@@ -104,7 +104,7 @@ export function isFresh(route: string, input: string, computedMs: number, now: n
 }
 
 /** Raise it when what a card returns changes, or its meaning: answers stored by the version before are then not served after an update. */
-export const CARD_FORMAT = 5;
+export const CARD_FORMAT = 6;
 export const cardKey = (route: string, person: string, input: string) => createHash("sha256").update(`${CARD_FORMAT}|${route}|${person}|${input}`).digest("hex");
 
 export type Card = { body: string; stale: boolean };

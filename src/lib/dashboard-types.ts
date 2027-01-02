@@ -88,7 +88,14 @@ export type DashboardResponse = {
   limitHistory: { weeks: PastWindow[]; fiveHour: PastWindow[] }; pcs: PcStatus[];
   names: Record<string, string>; pluginVersion: string | null; generatedAt: string;
   prevFullRange?: { from: string; to: string }; prevFullTotals?: Totals; resetPeriods?: unknown; multi?: unknown; pcUsage?: { pc: string; tokens: number; active_minutes: number }[];
-  accountDays?: { days: { day: string; tokens: number; logged: number }[]; since: string | null };
+  accountDays?: {
+    days: {
+      day: string; tokens: number; logged: number;
+      /** Outside local logs only. Null means no priced history. Omit when there is no gap or the comparison is hidden. */
+      estimate?: { usd: number; likelyModel: string | null; weak: boolean } | null;
+    }[];
+    since: string | null;
+  };
   percent?: { window: PctWindow; usdPer100: number | null; total: number | null; byTier: Partial<Record<Tier, number>> };
 };
 
